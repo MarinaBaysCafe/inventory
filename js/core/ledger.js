@@ -4,8 +4,13 @@
  *   OI    = closing count (CI) of the last counted day. Locked once it exists.
  *           Only typed by hand when there is no earlier CI at all.
  *   TOTAL = OI + IN
- *   CI    = TOTAL - OUT        (never typed, except the opening count in Setup)
+ *   CI    = TOTAL - OUT        (a blank OUT means nothing used, so CI = TOTAL.
+ *                               Never typed, except the opening count in Setup.)
  *   OS    = out of stock: CI is 0, or the day started at 0 OI with nothing delivered.
+ *
+ * CI is unknown (null) only while an item has no OI, no IN and no OUT at all,
+ * which happens before any opening count exists.
+ * "counted" is separate: it means OUT was entered (0 counts), or the item has an opening count.
  *
  * The opening count (row.b) is the first CI. It is a closing count with no
  * day behind it, so it sets the carry for every later day.
@@ -68,9 +73,10 @@ export function createLedger(store) {
         continue;
       }
       const out = parseQty(r.u);
-      if (out == null) continue;
+      const inn = parseQty(r.i) || 0;
       const oi = carry != null ? carry : parseQty(r.o);
-      carry = rnd((oi || 0) + (parseQty(r.i) || 0) - out);
+      if (oi == null && inn === 0 && out == null) continue;
+      carry = rnd((oi || 0) + inn - (out || 0));
     }
     return carry;
   }
@@ -79,7 +85,7 @@ export function createLedger(store) {
     const r = row(d, s, it);
     const b = parseQty(r.b);
     if (b != null) {
-      return { r, base: true, carried: false, oi: b, inn: 0, tot: b, out: null, ci: b, os: b === 0, bad: false };
+      return { r, base: true, carried: false, counted: true, oi: b, inn: 0, tot: b, out: null, ci: b, os: b === 0, bad: false };
     }
     const p = carryBefore(d, s, it);
     const carried = p != null;
@@ -87,9 +93,9 @@ export function createLedger(store) {
     const inn = parseQty(r.i) || 0;
     const tot = rnd((oi || 0) + inn);
     const out = parseQty(r.u);
-    const ci = out != null ? rnd(tot - out) : null;
+    const ci = oi == null && inn === 0 && out == null ? null : rnd(tot - (out || 0));
     return {
-      r, base: false, carried, oi, inn, tot, out, ci,
+      r, base: false, carried, counted: out != null, oi, inn, tot, out, ci,
       os: ci === 0 || (oi === 0 && inn === 0),
       bad: ci != null && ci < 0,
     };
@@ -99,7 +105,7 @@ export function createLedger(store) {
   function hasOpening(d, s) {
     return sheetDays(s).some((k) => {
       if (k >= d) return false;
-      return Object.values(store.data.days[k][s].rows).some((r) => parseQty(r.b) != null || parseQty(r.u) != null);
+      return Object.values(store.data.days[k][s].rows).some((r) => [r.b, r.o, r.i, r.u].some((v) => parseQty(v) != null));
     });
   }
 
@@ -115,7 +121,7 @@ export function createLedger(store) {
   function progress(d, s) {
     const all = items(s);
     let done = 0;
-    for (const it of all) if (snapshot(d, s, it).ci != null) done++;
+    for (const it of all) if (snapshot(d, s, it).counted) done++;
     return { done, total: all.length };
   }
 

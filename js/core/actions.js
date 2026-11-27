@@ -51,12 +51,12 @@ export function createActions(store, ledger, seed) {
       store.touch();
     },
 
-    /** Set OUT to 0 on every item that has no CI yet. Returns how many. */
+    /** Set OUT to 0 on every item that has no OUT entered yet. Returns how many. */
     fillBlankOut(d, s) {
       let n = 0;
       for (const it of ledger.items(s)) {
         const sn = ledger.snapshot(d, s, it);
-        if (sn.base || sn.ci != null) continue;
+        if (sn.counted) continue;
         ensureRow(d, s, it).u = "0";
         n++;
       }

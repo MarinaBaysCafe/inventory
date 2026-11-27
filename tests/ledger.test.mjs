@@ -68,3 +68,29 @@ test("IN on bar is taken from stockroom OUT, delivery undoes it", () => {
   a.toggleDelivery("2026-11-26", "bar", "Beans");
   assert.equal(ledger.row("2026-11-26", "stock", "Beans").u, "");
 });
+
+test("blank OUT means CI = TOTAL, and entering OUT lowers it", () => {
+  const { a, ledger } = mk();
+  a.saveOpening("bar", "2026-11-25", { "Fresh milk": "5" });
+  let s = ledger.snapshot("2026-11-26", "bar", "Fresh milk");
+  assert.equal(s.ci, 5);
+  assert.equal(s.counted, false);
+  a.setField("2026-11-26", "bar", "Fresh milk", "i", "3");
+  assert.equal(ledger.snapshot("2026-11-26", "bar", "Fresh milk").ci, 8);
+  a.setField("2026-11-26", "bar", "Fresh milk", "u", "2");
+  s = ledger.snapshot("2026-11-26", "bar", "Fresh milk");
+  assert.equal(s.ci, 6);
+  assert.equal(s.counted, true);
+});
+
+test("IN with no OUT still carries to the next day", () => {
+  const { a, ledger } = mk();
+  a.saveOpening("bar", "2026-11-25", { "Fresh milk": "5" });
+  a.setField("2026-11-26", "bar", "Fresh milk", "i", "3");
+  assert.equal(ledger.snapshot("2026-11-27", "bar", "Fresh milk").oi, 8);
+});
+
+test("CI stays unknown only when there is no OI, IN or OUT at all", () => {
+  const { ledger } = mk();
+  assert.equal(ledger.snapshot("2026-11-26", "bar", "Beans").ci, null);
+});

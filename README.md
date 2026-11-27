@@ -19,7 +19,7 @@ To run locally use any static server (modules do not load from `file://`):
 | IN | Typed. On Bar/Kitchen, IN of an item that is also in the Stockroom is added to the Stockroom OUT (switch it to "It was a delivery" to skip). |
 | TOTAL | OI + IN |
 | OUT | Typed |
-| CI | TOTAL - OUT. Never typed. |
+| CI | TOTAL - OUT. Never typed. A blank OUT means nothing was used, so CI = TOTAL. "Counted" means OUT was entered (0 counts). |
 
 The only CI you type is the **opening count** in Setup: pick the date that count belongs to, fill the numbers, save. The next day starts from it.
 

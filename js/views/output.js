@@ -16,7 +16,7 @@ export function createOutputView(ctx) {
     els.bar.innerHTML = dateBar(d);
     els.controls.innerHTML = segmented(SHEETS.map((x) => ({ value: x.id, label: x.name })), s, "out-sheet", "Sheet");
     els.body.innerHTML = `
-      ${done < total ? `<div class="inv-note"><span>${total - done} of ${total} items are not counted yet. They are left blank.</span></div>` : ""}
+      ${done < total ? `<div class="inv-note"><span>${total - done} of ${total} items have no OUT yet, so their CI equals TOTAL.</span></div>` : ""}
       <pre class="inv-pre" id="inv-txt">${esc(buildText(ledger, s, d))}</pre>
       <div class="inv-actions">
         <button type="button" class="inv-btn" data-act="copy">Copy text</button>

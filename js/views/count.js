@@ -26,7 +26,7 @@ export function createCountView(ctx) {
   }
 
   function rowHtml(it, sn) {
-    const cls = ["inv-row", sn.ci != null && "is-done", sn.os && "is-os", sn.bad && "is-bad"].filter(Boolean).join(" ");
+    const cls = ["inv-row", sn.counted && "is-done", sn.os && "is-os", sn.bad && "is-bad"].filter(Boolean).join(" ");
     const head = `<div class="inv-row__head"><h4 class="inv-row__name">${esc(it)}</h4><span class="inv-badge" data-badge ${sn.os ? "" : "hidden"}>OS</span></div>`;
     if (sn.base) {
       return `<article class="${cls} inv-row--base" data-item="${esc(it)}">${head}
@@ -74,7 +74,7 @@ export function createCountView(ctx) {
       for (const it of sec.items) {
         if (q && !it.toLowerCase().includes(q)) continue;
         const sn = ledger.snapshot(d, s, it);
-        if (state.f === "todo" && sn.ci != null) continue;
+        if (state.f === "todo" && sn.counted) continue;
         if (state.f === "os" && !sn.os) continue;
         h += rowHtml(it, sn);
       }
@@ -91,7 +91,7 @@ export function createCountView(ctx) {
     ci.textContent = ciText(sn.ci);
     ci.classList.toggle("is-empty", sn.ci == null);
     rowEl.querySelector("[data-badge]").hidden = !sn.os;
-    rowEl.classList.toggle("is-done", sn.ci != null);
+    rowEl.classList.toggle("is-done", sn.counted);
     rowEl.classList.toggle("is-os", sn.os);
     rowEl.classList.toggle("is-bad", sn.bad);
     rowEl.querySelector("[data-hint]").innerHTML = hintHtml(rowEl.dataset.item, sn);
