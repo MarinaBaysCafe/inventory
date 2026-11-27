@@ -57,7 +57,7 @@ export function createSetupView(ctx) {
       </details>
       <details class="inv-card inv-fold"><summary>Appearance and backup</summary>
         <p class="inv-help">Theme</p>
-        ${segmented([{ value: "auto", label: "Auto" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }], theme, "theme", "Theme")}
+        ${segmented([{ value: "auto", label: "Auto" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }], theme, "theme-set", "Theme")}
         <p class="inv-help inv-help--top">Data is stored in this browser only. Save a backup now and then.</p>
         <div class="inv-actions"><button type="button" class="inv-btn inv-btn--ghost" data-act="backup">Save backup</button>
         <label class="inv-btn inv-btn--ghost">Restore backup<input type="file" id="inv-restore" accept=".json,application/json" hidden></label></div>
@@ -67,17 +67,17 @@ export function createSetupView(ctx) {
   const canLeave = () => !dirty || confirm("You have unsaved opening counts. Leave without saving?");
 
   function onClick(e) {
-    const seg = e.target.closest("[data-setup-sheet],[data-theme]");
+    const seg = e.target.closest("[data-setup-sheet],[data-theme-set]");
     if (seg?.dataset.setupSheet) {
       if (!canLeave()) return;
       state.setupSheet = seg.dataset.setupSheet;
       state.setupDate = null;
       return mount();
     }
-    if (seg?.dataset.theme) {
-      actions.setTheme(seg.dataset.theme);
+    if (seg?.dataset.themeSet) {
+      actions.setTheme(seg.dataset.themeSet);
       ctx.applyTheme();
-      els.body.querySelectorAll("[data-theme]").forEach((b) => b.setAttribute("aria-pressed", b === seg));
+      els.body.querySelectorAll("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", b === seg));
       return;
     }
     const t = e.target.closest("[data-act]");

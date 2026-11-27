@@ -60,8 +60,8 @@ export function mountInventoryApp(root, options = {}) {
     },
     applyTheme() {
       const t = store.data.settings.theme;
-      if (t === "light" || t === "dark") root.dataset.theme = t;
-      else delete root.dataset.theme;
+      if (t === "light" || t === "dark") root.dataset.invTheme = t;
+      else delete root.dataset.invTheme;
     },
   };
 
