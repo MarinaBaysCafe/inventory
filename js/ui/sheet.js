@@ -38,6 +38,12 @@ export function createSheet(root) {
   });
   dlg.addEventListener("click", (e) => {
     if (e.target === dlg || e.target.closest("[data-close]")) return close();
+    const step = e.target.closest("[data-step]");
+    if (step) {
+      const el = step.parentElement.querySelector("input");
+      el.value = Math.max(0, rnd((parseQty(el.value) || 0) + Number(step.dataset.step)));
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     const a = e.target.closest("[data-sact]");
     if (a) cfg?.onAct?.(a.dataset.sact, a, form());
   });
@@ -46,17 +52,18 @@ export function createSheet(root) {
   return { open, close, destroy: () => dlg.remove() };
 }
 
-export const lbl = (text, inner, cls = "") => `<label class="inv-lbl ${cls}"><span>${esc(text)}</span>${inner}</label>`;
+export const lbl = (text, inner, cls = "") => `<div class="inv-lbl ${cls}" role="group" aria-label="${esc(text)}"><span>${esc(text)}</span>${inner}</div>`;
 
+/** Big tap targets instead of dropdowns. opts = [[value, label]] */
+export const choices = (name, opts, sel) =>
+  `<span class="inv-checks">${opts.map(([v, l]) => `<label class="inv-check"><input type="radio" name="${name}" value="${esc(v)}" ${v === sel ? "checked" : ""}><span>${esc(l)}</span></label>`).join("")}</span>`;
 export const locSelect = (name, ids, sel, extra) =>
-  `<select class="inv-sel" name="${name}">${ids
-    .map((id) => `<option value="${id}" ${id === sel ? "selected" : ""}>${esc(locName(id))}${extra ? ` (${esc(extra(id))})` : ""}</option>`)
-    .join("")}</select>`;
+  choices(name, ids.map((id) => [id, locName(id) + (extra ? ` (${extra(id)})` : "")]), ids.includes(sel) ? sel : ids[0]);
 
 /** Number box + unit picker (item unit, or its pack). Read back with readQty. */
 export const qtyField = (it, name = "qty", val = "") =>
-  `<div class="inv-qty"><input class="inv-input" name="${name}" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(val)}" data-focus>
-  <select class="inv-sel" name="${name}_u" aria-label="Unit"><option value="1">${esc(it.unit)}</option>${it.pack ? `<option value="${it.pack.qty}">${esc(it.pack.name)} (${it.pack.qty} ${esc(it.unit)})</option>` : ""}</select></div>`;
+  `<span class="inv-step"><button type="button" data-step="-1" aria-label="Less">−</button><input class="inv-input" name="${name}" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(val)}" aria-label="Amount" data-focus><button type="button" data-step="1" aria-label="More">+</button></span>
+  ${it.pack ? choices(name + "_u", [["1", it.unit], [String(it.pack.qty), `${it.pack.name} of ${it.pack.qty}`]], "1") : `<small>in ${esc(it.unit)}</small>`}`;
 
 /** NaN for blank or junk, so a typo is rejected instead of being saved as 0. */
 export const readQty = (fd, name = "qty") => rnd((parseQty(fd.get(name)) ?? NaN) * Number(fd.get(name + "_u") || 1));

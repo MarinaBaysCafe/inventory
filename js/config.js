@@ -14,7 +14,7 @@ export const UNITS = ["pc", "pack", "box", "bottle", "can", "bag", "tray", "kg",
 export const TABS = [
   { id: "home", label: "Home", icon: "home" },
   { id: "stock", label: "Stock", icon: "box" },
-  { id: "make", label: "Make", icon: "pot" },
-  { id: "items", label: "Items", icon: "tag" },
+  { id: "make", label: "Recipes", icon: "pot" },
   { id: "rep", label: "Reports", icon: "doc" },
+  { id: "items", label: "Setup", icon: "sliders" },
 ];

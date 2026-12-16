@@ -1,10 +1,11 @@
 import { esc } from "../lib/dom.js";
 import { locName } from "../config.js";
 import { fmtQty, orderText } from "../core/inv.js";
+import { buildSeed } from "../data/catalog.js";
 import { expText } from "./common.js";
 
 export function createHomeView(ctx) {
-  const { inv, els, forms } = ctx;
+  const { inv, store, els, forms } = ctx;
 
   function mount() {
     els.bar.innerHTML = "";
@@ -17,6 +18,10 @@ export function createHomeView(ctx) {
       o.chk && `<div class="inv-note"><span>${o.chk} items still have a guessed unit.</span><button type="button" class="inv-link" data-go="items" data-f="chk">Check them</button></div>`,
       o.nomin > 0 && o.total && `<div class="inv-note"><span>${o.nomin} items have no low-stock level, so they never raise an alert.</span><button type="button" class="inv-link" data-go="items" data-f="nomin">Set levels</button></div>`,
     ].filter(Boolean).join("");
+    if (!o.total) {
+      els.body.innerHTML = `<section class="inv-card"><h2>Add your first items</h2><p class="inv-help">Start with your paper form lists, or type your own.</p><div class="inv-actions"><button type="button" class="inv-btn" data-act="paper">Load my paper lists</button><button type="button" class="inv-btn inv-btn--ghost" data-act="new">Add one item</button><button type="button" class="inv-btn inv-btn--ghost" data-act="bulk">Add many</button></div></section>`;
+      return;
+    }
     els.body.innerHTML = `
       <div class="inv-kpis">${kpi(o.out.length, "Out of stock", "low", true)}${kpi(o.low.length, "Running low", "low", true)}${kpi(o.soon.length, "Expiring soon", "exp", true)}${kpi(o.expired.length, "Expired", "exp", true)}</div>
       <div class="inv-actions inv-actions--top"><button type="button" class="inv-btn" data-act="delivery">Receive delivery</button><button type="button" class="inv-btn inv-btn--ghost" data-go="rep">Shopping list</button></div>
@@ -26,7 +31,16 @@ export function createHomeView(ctx) {
   }
 
   function onClick(e) {
-    if (e.target.closest('[data-act="delivery"]')) forms.delivery();
+    const a = e.target.closest("[data-act]")?.dataset.act;
+    if (a === "delivery") forms.delivery();
+    else if (a === "new") forms.itemForm(null);
+    else if (a === "bulk") forms.bulk();
+    else if (a === "paper") {
+      store.data.items = buildSeed().items.map((i) => ({ ...i, chk: false }));
+      store.touch();
+      mount();
+      ctx.toast("Paper lists loaded. Check units under Items.");
+    }
   }
   return { mount, onClick };
 }

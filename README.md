@@ -17,6 +17,8 @@ Run locally with `python3 -m http.server`, or upload to GitHub Pages (keep `.noj
 ## Sign-in and sync
 In the Firebase console: enable Authentication > Sign-in method > Google, and add your site's domain under Authentication > Settings > Authorized domains. Data is stored at `users/{uid}/cafeInventory`, so each Google account has its own inventory.
 
+Sign-in is optional. Without it, data stays on the device.
+
 ## Daily use
 
 - **Delivery arrives:** Stock > Receive delivery. Pick item, place, amount (or boxes), expiry. It loops for the next item.

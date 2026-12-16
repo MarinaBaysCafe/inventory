@@ -13,10 +13,10 @@ import { createForms } from "./ui/forms.js";
 import { createHomeView } from "./views/home.js";
 import { createStockView } from "./views/stock.js";
 import { createMakeView } from "./views/make.js";
-import { createItemsView } from "./views/items.js";
+import { createSetupView } from "./views/setup.js";
 import { createReportsView } from "./views/reports.js";
 
-const SUBTITLE = { home: "Today", stock: "Stock by place", make: "Recipes and production", items: "Item catalog", rep: "Reports" };
+const SUBTITLE = { home: "Today", stock: "Stock by place", make: "Recipes and production", items: "Setup", rep: "Reports" };
 
 export function mountInventoryApp(root, options = {}) {
   const store = options.store || createStore({ key: options.storageKey || STORAGE_KEY });
@@ -36,7 +36,7 @@ export function mountInventoryApp(root, options = {}) {
 
   const slot = (n) => root.querySelector(`[data-slot="${n}"]`);
   const els = { bar: slot("bar"), controls: slot("controls"), body: slot("body"), sub: slot("sub"), toast: slot("toast") };
-  const state = { tab: options.initialTab || "home", q: "", f: "all", loc: "", cat: "", sort: "cat" };
+  const state = { tab: options.initialTab || "home", q: "", f: "all", loc: "", cat: "", sort: "cat", sub: "items" };
   if (!TABS.some((t) => t.id === state.tab)) state.tab = "home";
 
   let toastTimer;
@@ -58,7 +58,7 @@ export function mountInventoryApp(root, options = {}) {
   };
   ctx.forms = createForms(ctx);
 
-  const views = { home: createHomeView(ctx), stock: createStockView(ctx), make: createMakeView(ctx), items: createItemsView(ctx), rep: createReportsView(ctx) };
+  const views = { home: createHomeView(ctx), stock: createStockView(ctx), make: createMakeView(ctx), items: createSetupView(ctx), rep: createReportsView(ctx) };
   const view = () => views[state.tab];
 
   function render() {
@@ -71,6 +71,7 @@ export function mountInventoryApp(root, options = {}) {
     state.tab = tab;
     state.q = "";
     state.cat = "";
+    state.sub = "items";
     state.f = patch.f || "all";
     render();
     window.scrollTo?.(0, 0);

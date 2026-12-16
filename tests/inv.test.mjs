@@ -140,3 +140,13 @@ test("categories can be added and removed; items move to General", () => {
   assert.equal(inv.item(it.id).cat, "General");
   assert.ok(!inv.categories().includes("Dairy"));
 });
+
+test("custom units can be added, used and removed only when unused", () => {
+  const { inv, add } = mk();
+  inv.addUnit("sack");
+  assert.ok(inv.units().includes("sack"));
+  const it = add({ unit: "sack" });
+  assert.ok(inv.removeUnit("sack").error);
+  inv.deleteItem(it.id);
+  assert.equal(inv.removeUnit("sack").ok, true);
+});

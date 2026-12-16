@@ -1,41 +1,62 @@
 import { mountInventoryApp } from "./app.js";
 import { STORAGE_KEY } from "./config.js";
 import { createStore } from "./core/store.js";
-import { watchUser, login, logout, sync } from "./cloud/firebase.js";
 
 const root = document.getElementById("app");
-const account = document.getElementById("account");
-let stop = () => {};
+const note = document.querySelector("#account span");
+const button = document.querySelector("#account button");
+let stop = () => {}, cloud = null, signedIn = false;
 
-function gate(message, button) {
-  root.className = "inv-app";
-  root.innerHTML = `<main class="inv-main"><section class="inv-card"><h2>Café Inventory</h2><p class="inv-help"></p>${button ? `<div class="inv-actions"><button type="button" class="inv-btn">${button}</button></div>` : ""}</section></main>`;
-  root.querySelector("p").textContent = message;
-  root.querySelector("button")?.addEventListener("click", async () => {
-    try { await login(); } catch (e) { root.querySelector("p").textContent = `Sign-in failed (${e.code || e.message}). Try again.`; }
-  });
+/** The app works without an account; this data stays on the device. */
+function guest(message = "Saved on this device only") {
+  const store = createStore({ key: STORAGE_KEY });
+  const app = mountInventoryApp(root, { store });
+  stop = () => { app.destroy(); store.destroy(); };
+  note.textContent = message;
 }
 
-gate("Loading…");
-watchUser((user) => {
+function account(user) {
+  const was = signedIn;
+  signedIn = !!user;
+  button.textContent = user ? "Sign out" : "Sign in with Google";
+  if (!user) { if (was) { stop(); guest(); } return; }
   stop();
-  stop = () => {};
-  account.hidden = !user;
-  if (!user) return gate("Sign in to see and update your stock.", "Sign in with Google");
-  gate("Loading your inventory…");
+  root.textContent = "Loading your inventory…";
   const store = createStore({ key: `${STORAGE_KEY}:${user.uid}` });
   let app;
-  const unsync = sync(user.uid, store, {
-    initial: () => ({}),
-    onReady() { root.innerHTML = ""; app = mountInventoryApp(root, { store }); },
-    onChange: () => app.refresh(),
-    onWaiting: () => gate("Connect to the internet to load your inventory the first time."),
-    onError(e) {
-      const msg = `Could not sync (${e.code || e.message}). Check the Firestore rules and your connection.`;
-      if (app) alert(msg); else gate(msg);
+  note.textContent = `Synced to ${user.email}`;
+  const unsync = cloud.sync(user.uid, store, {
+    /** First sign-in with an empty account: move this device's data into it. */
+    initial() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          localStorage.setItem(STORAGE_KEY + "_backup", raw);
+          localStorage.removeItem(STORAGE_KEY);
+          return JSON.parse(raw);
+        }
+      } catch { /* start empty */ }
+      return {};
     },
+    onReady() {
+      root.textContent = "";
+      app = mountInventoryApp(root, { store });
+      try {
+        if (JSON.parse(localStorage.getItem(STORAGE_KEY))?.items?.length) note.textContent += ". Sign out to see this device's own items.";
+      } catch { /* nothing kept on this device */ }
+    },
+    onChange: () => app.refresh(),
+    onWaiting: () => (root.textContent = "Connect to the internet to load your inventory the first time."),
+    onError: (e) => (note.textContent = `Not syncing (${e.code || e.message})`),
   });
   stop = () => { unsync(); app?.destroy(); store.destroy(); };
-  account.querySelector("span").textContent = user.email || "Signed in";
+}
+
+button.addEventListener("click", async () => {
+  if (!cloud) return void (note.textContent = "Sign-in needs an internet connection. Reload and try again.");
+  if (signedIn) return void (confirm("Sign out?") && cloud.logout());
+  try { await cloud.login(); } catch (e) { note.textContent = `Sign-in failed (${e.code || e.message})`; }
 });
-account.querySelector("button").addEventListener("click", () => confirm("Sign out?") && logout());
+
+guest();
+import("./cloud/firebase.js").then((m) => { cloud = m; m.watchUser(account); }).catch(() => {});

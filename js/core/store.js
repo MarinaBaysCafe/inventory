@@ -32,6 +32,7 @@ export function createStore({ key, seed = () => ({}), storage = pickStorage(), s
     moves: j.moves || [],
     recipes: j.recipes || [],
     cats: j.cats || [],
+    units: j.units || [],
     settings: { theme: "auto", warnDays: 3, ...(j.settings || {}) },
   });
   const valid = (j) => j && typeof j === "object" && j.v === 3 && Array.isArray(j.items);

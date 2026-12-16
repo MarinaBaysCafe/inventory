@@ -22,7 +22,7 @@ export const watchUser = (fn) => onAuthStateChanged(auth, fn);
 export const login = () => signInWithPopup(auth, new GoogleAuthProvider());
 export const logout = () => signOut(auth);
 
-const PARTS = ["items", "batches", "moves", "recipes", "cats", "settings"];
+const PARTS = ["items", "batches", "moves", "recipes", "cats", "units", "settings"];
 
 /** Keeps a store and Firestore in step. One document per part; the later save of a part wins. */
 export function sync(uid, store, { initial, onReady, onChange, onWaiting, onError }) {

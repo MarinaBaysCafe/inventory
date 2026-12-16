@@ -202,3 +202,24 @@
   .inv-printarea thead { display: table-header-group; }
   .inv-printarea tr.cat td { font-weight: 700; background: #eee; }
 }
+
+.inv-step { display: grid; grid-template-columns: 56px 1fr 56px; gap: 8px; }
+.inv-step button { height: 52px; border-radius: 12px; border: 1.5px solid var(--inv-primary); background: var(--inv-primary-soft); font-size: 24px; }
+.inv-step .inv-input { height: 52px; text-align: center; font-size: 22px; font-weight: 700; }
+.inv-newcat { display: none; }
+select:has(option[value="__new"]:checked) + .inv-newcat { display: block; }
+.inv-check { min-height: 44px; }
+.inv-check input[type="radio"] { position: absolute; opacity: 0; }
+.inv-check:has(input:focus-visible) { outline: 2px solid var(--inv-primary); outline-offset: 2px; }
+.inv-it__btns .inv-btn { height: 44px; }
+.inv-it__btns [data-act="recv"] { background: var(--inv-primary); color: var(--inv-on-primary); }
+.inv-lbl > span:first-child { font-weight: 650; color: var(--inv-ink); }
+
+.inv-add { display: flex; gap: 8px; margin: 10px 0; }
+.inv-add .inv-btn { flex: none; }
+.inv-controls .inv-more summary { min-height: 44px; line-height: 44px; }
+@media (min-width: 900px) {
+  .inv-app { padding-left: 200px; }
+  .inv-nav { position: fixed; top: 0; bottom: 0; left: 0; width: 200px; height: auto; grid-template-columns: 1fr; grid-auto-rows: 52px; align-content: start; gap: 4px; padding: 16px 8px; border-right: 1px solid var(--inv-line); }
+  .inv-nav button { flex-direction: row; justify-content: flex-start; gap: 10px; font-size: 15px; }
+}

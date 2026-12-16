@@ -17,7 +17,7 @@ export function createStockView(ctx) {
       <div class="inv-row__head"><h4 class="inv-row__name">${esc(it.name)}</h4><span class="inv-pills">${pills(st)}</span></div>
       <div class="inv-it__main"><strong>${shown > 0 ? esc(fmtQty(it, shown)) : "0 " + esc(it.unit)}</strong>${it.serv > 0 && shown > 0 ? `<span>about ${Math.round(shown * it.serv)} servings</span>` : ""}</div>
       <div class="inv-it__meta">${where}${it.min > 0 ? `<span class="inv-loc">Alert at ${esc(fmtQty(it, it.min, false))}</span>` : ""}${st.exp ? `<span class="inv-loc ${st.expiry === "expired" ? "is-bad" : ""}">Expires ${esc(expText(st.exp, st.days))}</span>` : ""}</div>
-      <div class="inv-it__btns"><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="recv">Receive</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="move">Move</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="use">Use</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="count">Count</button></div>
+      <div class="inv-it__btns"><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="recv">Add</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="move">Move</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="use">Use</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="count">Count</button></div>
     </article>`;
   }
 
@@ -43,7 +43,7 @@ export function createStockView(ctx) {
     const chips = [{ id: "", name: "All places" }, ...LOCS].map((l) => `<button type="button" class="inv-chip" data-loc="${l.id}" aria-pressed="${state.loc === l.id}">${l.name}</button>`).join("");
     const filters = [["all", "All"], ["have", "In stock"], ["low", "Low"], ["exp", "Expiring"]];
     els.controls.innerHTML = `<input class="inv-input" id="inv-q" type="search" placeholder="Search items" value="${esc(state.q)}" aria-label="Search items">
-      ${sortBar(inv, state)}
+      <details class="inv-more" ${state.cat || state.sort !== "cat" ? "open" : ""}><summary>Filter and sort</summary>${sortBar(inv, state)}</details>
       <div class="inv-chips">${chips}</div>
       <div class="inv-seg" role="group" aria-label="Show">${filters.map(([v, l]) => `<button type="button" data-filter="${v}" aria-pressed="${state.f === v}">${l}</button>`).join("")}</div>
       <div class="inv-actions inv-actions--tight"><button type="button" class="inv-btn inv-btn--sm" data-act="delivery">Receive delivery</button>${state.loc ? `<button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="take">Count ${esc(locName(state.loc))}</button>` : ""}<button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="new">New item</button></div>`;

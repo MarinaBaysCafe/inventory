@@ -5,12 +5,20 @@ import { fmtQty, orderText } from "../core/inv.js";
 import { fmtDM, fmtShort, todayKey } from "../lib/dates.js";
 import { downloadBlob } from "../export/download.js";
 import { makePdf } from "../export/pdf.js";
+import { makeSheet } from "../export/sheet-pdf.js";
 import { expText } from "./common.js";
 
 // BOM so Excel reads UTF-8; a leading quote stops text cells from running as formulas.
 const cell = (c) => String(c ?? "").replace(/^[=+\-@]/, "'$&").replace(/"/g, '""');
 const csv = (rows) => "\ufeff" + rows.map((r) => r.map((c) => `"${cell(c)}"`).join(",")).join("\n");
 const LABEL = { in: "Received", move: "Moved", used: "Used", waste: "Wasted", expired: "Expired", count: "Counted" };
+
+export const settingsHtml = (s) => `
+      <section class="inv-card"><h2>Settings and backup</h2>
+        <p class="inv-help">Theme</p>${segmented([{ value: "auto", label: "Auto" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }], s.theme, "theme-set", "Theme")}
+        <label class="inv-lbl inv-lbl--top"><span>Warn about expiry this many days ahead</span><select class="inv-sel" id="inv-warn">${[1, 2, 3, 5, 7, 14].map((n) => `<option ${n === Number(s.warnDays) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <p class="inv-help inv-help--top">Without sign-in, data stays on this device. Save a backup now and then.</p>
+        <div class="inv-actions"><button type="button" class="inv-btn inv-btn--ghost" data-act="backup">Save backup</button><label class="inv-btn inv-btn--ghost">Restore backup<input type="file" id="inv-restore" accept=".json,application/json" hidden></label><button type="button" class="inv-link inv-link--bad" data-act="erase">Erase everything</button></div></section>`;
 
 export function createReportsView(ctx) {
   const { inv, store, els } = ctx;
@@ -70,9 +78,10 @@ export function createReportsView(ctx) {
   function mount() {
     els.bar.innerHTML = "";
     els.controls.innerHTML = "";
-    const g = groups(), exp = inv.expiryList(), act = inv.activity(25), s = store.data.settings;
+    const g = groups(), exp = inv.expiryList(), act = inv.activity(25);
     const shop = Object.entries(g).map(([sup, xs]) => `<h3 class="inv-sec__t">${esc(sup)}</h3>${xs.map((x) => `<div class="inv-li"><span>${esc(x.it.name)}<small class="inv-sub">have ${esc(fmtQty(x.it, x.st.total, false))}${x.it.min ? `, alert at ${x.it.min}` : ""}</small></span><span class="inv-li__r">${esc(orderText(x.it, x.need))}</span></div>`).join("")}`).join("");
     els.body.innerHTML = `
+      <section class="inv-card"><h2>Count sheets</h2><p class="inv-help">PDF in the same layout as your paper forms.</p>${LOCS.map((l) => `<div class="inv-li"><span>${l.name}</span><span><button type="button" class="inv-btn inv-btn--sm" data-act="sheet" data-place="${l.id}">Blank</button> <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="sheet" data-place="${l.id}" data-filled="1">Today's numbers</button></span></div>`).join("")}</section>
       <section class="inv-card"><h2>Shopping list</h2>${shop || `<p class="inv-help">Nothing is below its alert level. Items only appear here once they have a low-stock level.</p>`}
         <div class="inv-actions"><button type="button" class="inv-btn inv-btn--sm" data-act="copy">Copy list</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="shop-csv">Download CSV</button></div></section>
       <section class="inv-card"><h2>Expired and expiring</h2>${exp.length ? exp.map((x) => `<div class="inv-li"><span>${esc(x.it.name)}<small class="inv-sub">${esc(locName(x.b.loc))}, ${esc(fmtQty(x.it, x.b.qty, false))}</small></span><span class="inv-li__r ${x.days < 0 ? "is-bad" : ""}">${esc(expText(x.b.exp, x.days))}</span></div>`).join("") : `<p class="inv-help">Nothing is close to expiry. Dates are added when you receive stock.</p>`}
@@ -80,11 +89,7 @@ export function createReportsView(ctx) {
       <section class="inv-card"><h2>Full report</h2><p class="inv-help">Shopping list, expiry and stock on hand in one PDF or printout.</p><div class="inv-actions"><button type="button" class="inv-btn inv-btn--sm" data-act="pdf">Create PDF</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="print">Print</button></div></section>
       <section class="inv-card"><h2>Stock on hand</h2><p class="inv-help">Every item with totals per place, for a spreadsheet.</p><div class="inv-actions"><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="stock-csv">Download CSV</button></div></section>
       <details class="inv-card inv-fold"><summary>Recent activity</summary>${act.length ? act.map(actLine).join("") : `<p class="inv-help">Nothing yet.</p>`}</details>
-      <details class="inv-card inv-fold"><summary>Settings and backup</summary>
-        <p class="inv-help">Theme</p>${segmented([{ value: "auto", label: "Auto" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }], s.theme, "theme-set", "Theme")}
-        <label class="inv-lbl inv-lbl--top"><span>Warn about expiry this many days ahead</span><select class="inv-sel" id="inv-warn">${[1, 2, 3, 5, 7, 14].map((n) => `<option ${n === Number(s.warnDays) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-        <p class="inv-help inv-help--top">Data syncs to your Google account. Save a backup now and then.</p>
-        <div class="inv-actions"><button type="button" class="inv-btn inv-btn--ghost" data-act="backup">Save backup</button><label class="inv-btn inv-btn--ghost">Restore backup<input type="file" id="inv-restore" accept=".json,application/json" hidden></label><button type="button" class="inv-link inv-link--bad" data-act="erase">Erase everything</button></div></details>`;
+`;
   }
 
   async function onClick(e) {
@@ -105,6 +110,9 @@ export function createReportsView(ctx) {
       case "shop-csv":
         downloadBlob(`shopping_${todayKey()}.csv`, new Blob([csv([["Supplier", "Item", "Order", "Have", "Unit"], ...Object.entries(groups()).flatMap(([sup, xs]) => xs.map((x) => [sup, x.it.name, orderText(x.it, x.need), x.st.total, x.it.unit]))])], { type: "text/csv" }));
         break;
+      case "sheet":
+        try { await makeSheet(inv, store.data, t.dataset.place, !!t.dataset.filled); ctx.toast("PDF saved."); } catch { ctx.toast("Could not create the PDF. Check your connection."); }
+        break;
       case "pdf":
         try { await makePdf(printHtml(), `inventory_report_${todayKey()}.pdf`); ctx.toast("PDF saved."); } catch { ctx.toast("Could not create the PDF. Check your connection, or use Print."); }
         break;
@@ -121,10 +129,10 @@ export function createReportsView(ctx) {
         break;
       }
       case "erase":
-        if (!confirm("Erase all items, stock, recipes, categories and history from your account? This can't be undone.")) return;
+        if (!confirm("Erase all items, stock, recipes, categories and history? This can't be undone.")) return;
         store.replace({ v: 3, items: [] });
         ctx.applyTheme();
-        mount();
+        ctx.refresh();
         ctx.toast("Everything erased.");
         break;
       case "backup":
@@ -139,7 +147,7 @@ export function createReportsView(ctx) {
       const fr = new FileReader();
       fr.onload = () => {
         if (!confirm("Replace all current data with this backup?")) return;
-        try { store.replace(JSON.parse(fr.result)); ctx.applyTheme(); mount(); ctx.toast("Backup restored."); }
+        try { store.replace(JSON.parse(fr.result)); ctx.applyTheme(); ctx.refresh(); ctx.toast("Backup restored."); }
         catch { ctx.toast("That file is not a valid backup for this version."); }
       };
       fr.readAsText(el.files[0]);

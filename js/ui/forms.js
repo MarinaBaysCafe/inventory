@@ -2,37 +2,20 @@
 import { esc } from "../lib/dom.js";
 import { num, parseQty, rnd } from "../lib/num.js";
 import { shiftDay, todayKey } from "../lib/dates.js";
-import { LOCS, UNITS, locName } from "../config.js";
+import { LOCS, locName } from "../config.js";
 import { fmtQty } from "../core/inv.js";
-import { KEEP, lbl, locSelect, qtyField, readQty, allLocIds } from "./sheet.js";
+import { KEEP, lbl, choices, locSelect, qtyField, readQty, allLocIds } from "./sheet.js";
 
 export function createForms(ctx) {
   const { inv, sheet, toast } = ctx;
   const orderLocs = (it) => [...it.locs, ...allLocIds().filter((l) => !it.locs.includes(l))];
   const input = (name, v = "", ph = "") => `<input class="inv-input" name="${name}" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="${esc(ph)}">`;
 
-  const catSelect = (sel) => `<select class="inv-sel" name="cat">${inv.categories().map((c) => `<option ${c === sel ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
+  const catSelect = (sel) => `<select class="inv-sel" name="cat">${inv.categories().map((c) => `<option ${c === sel ? "selected" : ""}>${esc(c)}</option>`).join("")}<option value="__new">+ New category…</option></select><input class="inv-input inv-newcat" name="newcat" placeholder="New category name" autocomplete="off" aria-label="New category name">`;
+  const catValue = (fd) => (fd.get("cat") === "__new" ? String(fd.get("newcat") || "").trim() : fd.get("cat"));
 
-  function categories(msg = "") {
-    sheet.open({
-      title: "Categories",
-      body: `<div class="inv-two"><input class="inv-input" name="newcat" placeholder="New category" autocomplete="off" aria-label="New category" data-focus><button type="submit" class="inv-btn">Add</button></div><p class="inv-help">${esc(msg)}</p>${inv.categories().map((c) => `<div class="inv-li"><span>${esc(c)}<small class="inv-sub">${inv.items().filter((i) => i.cat === c).length} items</small></span>${c === "General" ? "" : `<button type="button" class="inv-link inv-link--bad" data-sact="rmcat" data-cat="${esc(c)}">Remove</button>`}</div>`).join("")}`,
-      onSubmit(fd) {
-        const r = inv.addCategory(fd.get("newcat"));
-        if (r.error) return r.error;
-        ctx.refresh();
-        categories("Category added.");
-        return KEEP;
-      },
-      onAct(a, el) {
-        const c = el.dataset.cat;
-        if (a !== "rmcat" || !confirm(`Remove "${c}"? Its items move to General.`)) return;
-        inv.removeCategory(c);
-        ctx.refresh();
-        categories("Category removed.");
-      },
-    });
-  }
+  const unitSelect = (sel) => `<select class="inv-sel" name="unit">${inv.units().map((u) => `<option ${u === sel ? "selected" : ""}>${esc(u)}</option>`).join("")}<option value="__new">+ New unit…</option></select><input class="inv-input inv-newcat" name="newunit" placeholder="New unit name" autocomplete="off" aria-label="New unit name">`;
+  const unitValue = (fd) => (fd.get("unit") === "__new" ? String(fd.get("newunit") || "").trim() || "pc" : fd.get("unit"));
 
   function pick(cb, title = "Which item?") {
     const list = (q) => {
@@ -98,7 +81,7 @@ export function createForms(ctx) {
     sheet.open({
       title: `Use ${it.name}`,
       body: `${lbl("Taken from", locSelect("loc", from, from[0], (l) => fmtQty(it, st.locs[l], false)))}${lbl("How much", qtyField(it))}
-        ${lbl("Why", `<select class="inv-sel" name="why"><option value="used">Used / sold</option><option value="waste">Wasted / spoiled</option><option value="expired">Expired, thrown out</option></select>`)}`,
+        ${lbl("Why", choices("why", [["used", "Used or sold"], ["waste", "Spoiled"], ["expired", "Expired"]], "used"))}`,
       label: "Take out",
       onSubmit(fd) {
         const r = inv.use({ item: id, loc: fd.get("loc"), qty: readQty(fd), why: fd.get("why") });
@@ -163,12 +146,12 @@ export function createForms(ctx) {
       title: it ? "Edit item" : "New item",
       body: `${it?.chk ? `<p class="inv-note"><span>The unit was guessed from the old list. Check it, then press Save.</span></p>` : ""}
         ${lbl("Name", `<input class="inv-input" name="name" value="${esc(v.name)}" autocomplete="off" data-focus>`)}
-        <div class="inv-two">${lbl("Counted in", `<select class="inv-sel" name="unit">${UNITS.map((u) => `<option ${u === v.unit ? "selected" : ""}>${u}</option>`).join("")}</select>`)}
-        ${lbl("Category", catSelect(v.cat || "General"))}${lbl("Or add a new category", `<input class="inv-input" name="newcat" autocomplete="off">`)}</div>
+        <div class="inv-two">${lbl("Counted in", unitSelect(v.unit))}
+        ${lbl("Category", catSelect(v.cat || "General"))}</div>
         <fieldset class="inv-checks"><legend>Kept at</legend>${LOCS.map((l) => `<label class="inv-check"><input type="checkbox" name="locs" value="${l.id}" ${v.locs.includes(l.id) ? "checked" : ""}><span>${l.name}</span></label>`).join("")}</fieldset>
-        <div class="inv-two">${lbl("Low-stock alert at", input("min", v.min || "", "0 = off"))}${lbl("Restock up to", input("max", v.max || "", "optional"))}</div>
-        ${it ? "" : lbl("Stock on hand now (optional)", input("now", "", "0"))}
-        <details class="inv-more"><summary>More: boxes, shelf life, servings</summary>
+        ${it ? "" : lbl("How many you have now (optional)", input("now", "", "0"))}
+        <details class="inv-more" ${v.min ? "open" : ""}><summary>Alerts and extras (optional)</summary>
+          <div class="inv-two">${lbl("Warn me when it drops to", input("min", v.min || "", "off"))}${lbl("Restock up to", input("max", v.max || "", "optional"))}</div>
           <div class="inv-two">${lbl("Comes in a", `<input class="inv-input" name="packName" placeholder="box, case, sack" value="${esc(v.pack?.name || "")}">`)}${lbl("How many units inside", input("packQty", v.pack?.qty || "", "e.g. 10"))}</div>
           <div class="inv-two">${lbl("Shelf life (days)", input("shelf", v.shelf || "", "auto expiry"))}${lbl("Servings per 1 unit", input("serv", v.serv || "", "e.g. 6"))}</div>
           ${lbl("Supplier", `<input class="inv-input" name="supplier" value="${esc(v.supplier || "")}" autocomplete="off">`)}
@@ -176,7 +159,7 @@ export function createForms(ctx) {
         ${it ? `<button type="button" class="inv-link inv-link--bad" data-sact="del">Delete this item</button>` : ""}`,
       onSubmit(fd) {
         const r = inv.saveItem({
-          id, name: fd.get("name"), unit: fd.get("unit"), cat: String(fd.get("newcat") || "").trim() || fd.get("cat"), locs: fd.getAll("locs"),
+          id, name: fd.get("name"), unit: unitValue(fd), cat: catValue(fd), locs: fd.getAll("locs"),
           min: num(fd.get("min")), max: num(fd.get("max")), shelf: num(fd.get("shelf")), serv: num(fd.get("serv")),
           packName: fd.get("packName"), packQty: num(fd.get("packQty")), supplier: fd.get("supplier"),
         });
@@ -200,18 +183,20 @@ export function createForms(ctx) {
   function bulk() {
     sheet.open({
       title: "Add many items",
-      body: `<p class="inv-help">One per line: <b>name, unit, low-stock level</b>. Unit and level are optional.</p>
-        <textarea class="inv-input inv-ta inv-ta--sm" name="text" spellcheck="false" placeholder="Fresh milk, L, 5&#10;Beans, kg, 3&#10;12oz cups, pack, 4" data-focus></textarea>
+      body: `${lbl("Item names, one per line", `<textarea class="inv-input inv-ta inv-ta--sm" name="text" spellcheck="false" placeholder="Fresh milk&#10;Oat milk&#10;Beans" data-focus></textarea>`)}
+        ${lbl("Counted in", unitSelect("pc"))}
         ${lbl("Category", catSelect("General"))}
-        <fieldset class="inv-checks"><legend>Kept at</legend>${LOCS.map((l, i) => `<label class="inv-check"><input type="checkbox" name="locs" value="${l.id}" ${i === 0 ? "checked" : ""}><span>${l.name}</span></label>`).join("")}</fieldset>`,
+        ${lbl("Kept at", `<span class="inv-checks">${LOCS.map((l, i) => `<label class="inv-check"><input type="checkbox" name="locs" value="${l.id}" ${i === 0 ? "checked" : ""}><span>${l.name}</span></label>`).join("")}</span>`)}`,
       label: "Add items",
       onSubmit(fd) {
         const locs = fd.getAll("locs");
         if (!locs.length) return "Pick where they are kept.";
-        const r = inv.bulkAdd(fd.get("text"), locs, String(fd.get("cat") || "").trim());
+        if (fd.get("unit") === "__new") inv.addUnit(unitValue(fd));
+        const text = String(fd.get("text")).split("\n").map((l) => (!l.trim() || l.includes(",") ? l : `${l}, ${unitValue(fd)}`)).join("\n");
+        const r = inv.bulkAdd(text, locs, catValue(fd));
         if (!r.n && !r.skipped.length) return "Type at least one item.";
         ctx.refresh();
-        toast(`Added ${r.n}.${r.skipped.length ? ` Skipped ${r.skipped.length} that already exist.` : ""}`);
+        toast(`Added ${r.n}.${r.skipped.length ? ` ${r.skipped.length} were already listed.` : ""}`);
       },
     });
   }
@@ -278,5 +263,5 @@ export function createForms(ctx) {
     });
   }
 
-  return { categories, pick, delivery, receive, move, use, count, take, itemForm, bulk, recipeForm, produce };
+  return { pick, delivery, receive, move, use, count, take, itemForm, bulk, recipeForm, produce };
 }

@@ -9,8 +9,12 @@ const load = (src) => new Promise((res, rej) => {
   document.head.appendChild(s);
 });
 
-export async function makePdf(html, filename) {
+export async function loadLibs() {
   for (const src of LIBS) await load(src);
+}
+
+export async function makePdf(html, filename) {
+  await loadLibs();
   const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
   const box = document.createElement("div");
   box.innerHTML = html;

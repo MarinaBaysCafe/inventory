@@ -176,6 +176,27 @@ export function createInv(store) {
     return ok();
   }
 
+  const units = () => [...new Set([...UNITS, ...D().units, ...D().items.map((i) => i.unit)])];
+  function keepUnit(name) {
+    const n = String(name || "").trim() || "pc";
+    const found = units().find((u) => u.toLowerCase() === n.toLowerCase());
+    if (!found) D().units.push(n);
+    return found || n;
+  }
+  function addUnit(name) {
+    if (!String(name || "").trim()) return err("Type a unit name.");
+    keepUnit(name);
+    done();
+    return ok();
+  }
+  /** Only your own units that no item uses can be removed. */
+  function removeUnit(name) {
+    if (UNITS.includes(name) || D().items.some((i) => i.unit === name)) return err("That unit is in use or built in.");
+    D().units = D().units.filter((u) => u !== name);
+    done();
+    return ok();
+  }
+
   function saveItem(f) {
     const name = String(f.name || "").trim();
     if (!name) return err("Give the item a name.");
@@ -184,7 +205,7 @@ export function createInv(store) {
     if (dup) return err(`"${dup.name}" already exists.`);
     const pack = f.packName?.trim() && f.packQty > 0 ? { name: f.packName.trim(), qty: Number(f.packQty) } : null;
     const rec = {
-      name, cat: keepCat(f.cat), unit: f.unit || "pc", pack, locs: f.locs,
+      name, cat: keepCat(f.cat), unit: keepUnit(f.unit), pack, locs: f.locs,
       min: Number(f.min) || 0, max: Number(f.max) || 0, shelf: Number(f.shelf) || 0, serv: Number(f.serv) || 0,
       supplier: (f.supplier || "").trim(), chk: false,
     };
@@ -212,12 +233,13 @@ export function createInv(store) {
     for (const line of String(text).split("\n")) {
       const [nm, u, mn] = line.split(/[,|\t]/).map((s) => s.trim());
       if (!nm) continue;
-      if (itemByName(nm)) { skipped.push(nm); continue; }
-      const known = UNITS.find((x) => x.toLowerCase() === (u || "").toLowerCase());
+      const had = itemByName(nm);
+      if (had) { had.locs = [...new Set([...had.locs, ...locs])]; skipped.push(nm); continue; }
+      const known = units().find((x) => x.toLowerCase() === (u || "").toLowerCase());
       D().items.push({ id: uid(), name: nm, cat, unit: known || "pc", pack: null, locs: [...locs], min: Number(mn) || 0, max: 0, shelf: 0, serv: 0, supplier: "", chk: !known, had: false });
       n++;
     }
-    if (n) done();
+    if (n || skipped.length) done();
     return { n, skipped };
   }
 
@@ -320,7 +342,7 @@ export function createInv(store) {
   const activity = (n = 30) => D().moves.slice(-n).reverse().map((m) => ({ ...m, it: item(m.item) })).filter((m) => m.it);
 
   return {
-    item, itemByName, items, categories, addCategory, removeCategory, recipe, batches, qty, status, daysLeft, receive, move, use, count, discardExpired,
+    item, itemByName, items, units, addUnit, removeUnit, categories, addCategory, removeCategory, recipe, batches, qty, status, daysLeft, receive, move, use, count, discardExpired,
     saveItem, deleteItem, bulkAdd, saveRecipe, deleteRecipe, canMake, produce, lowList, expiryList, overview, activity,
   };
 }
