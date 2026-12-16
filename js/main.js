@@ -1,6 +1,5 @@
 import { mountInventoryApp } from "./app.js";
 import { STORAGE_KEY } from "./config.js";
-import { buildSeed } from "./data/catalog.js";
 import { createStore } from "./core/store.js";
 import { watchUser, login, logout, sync } from "./cloud/firebase.js";
 
@@ -17,18 +16,6 @@ function gate(message, button) {
   });
 }
 
-/** Data saved by the version without sign-in goes to the first account that has none. */
-function initialData() {
-  try {
-    const old = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (old?.v === 3 && !localStorage.getItem(STORAGE_KEY + "_claimed")) {
-      localStorage.setItem(STORAGE_KEY + "_claimed", "1");
-      return old;
-    }
-  } catch { /* no usable old data */ }
-  return buildSeed();
-}
-
 gate("Loading…");
 watchUser((user) => {
   stop();
@@ -36,10 +23,10 @@ watchUser((user) => {
   account.hidden = !user;
   if (!user) return gate("Sign in to see and update your stock.", "Sign in with Google");
   gate("Loading your inventory…");
-  const store = createStore({ key: `${STORAGE_KEY}:${user.uid}`, seed: buildSeed });
+  const store = createStore({ key: `${STORAGE_KEY}:${user.uid}` });
   let app;
   const unsync = sync(user.uid, store, {
-    initial: initialData,
+    initial: () => ({}),
     onReady() { root.innerHTML = ""; app = mountInventoryApp(root, { store }); },
     onChange: () => app.refresh(),
     onWaiting: () => gate("Connect to the internet to load your inventory the first time."),

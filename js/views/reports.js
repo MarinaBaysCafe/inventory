@@ -84,7 +84,7 @@ export function createReportsView(ctx) {
         <p class="inv-help">Theme</p>${segmented([{ value: "auto", label: "Auto" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }], s.theme, "theme-set", "Theme")}
         <label class="inv-lbl inv-lbl--top"><span>Warn about expiry this many days ahead</span><select class="inv-sel" id="inv-warn">${[1, 2, 3, 5, 7, 14].map((n) => `<option ${n === Number(s.warnDays) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <p class="inv-help inv-help--top">Data syncs to your Google account. Save a backup now and then.</p>
-        <div class="inv-actions"><button type="button" class="inv-btn inv-btn--ghost" data-act="backup">Save backup</button><label class="inv-btn inv-btn--ghost">Restore backup<input type="file" id="inv-restore" accept=".json,application/json" hidden></label></div></details>`;
+        <div class="inv-actions"><button type="button" class="inv-btn inv-btn--ghost" data-act="backup">Save backup</button><label class="inv-btn inv-btn--ghost">Restore backup<input type="file" id="inv-restore" accept=".json,application/json" hidden></label><button type="button" class="inv-link inv-link--bad" data-act="erase">Erase everything</button></div></details>`;
   }
 
   async function onClick(e) {
@@ -120,6 +120,13 @@ export function createReportsView(ctx) {
         mount();
         break;
       }
+      case "erase":
+        if (!confirm("Erase all items, stock, recipes, categories and history from your account? This can't be undone.")) return;
+        store.replace({ v: 3, items: [] });
+        ctx.applyTheme();
+        mount();
+        ctx.toast("Everything erased.");
+        break;
       case "backup":
         downloadBlob(`inventory_backup_${todayKey()}.json`, new Blob([store.exportJSON()], { type: "application/json" }));
         break;

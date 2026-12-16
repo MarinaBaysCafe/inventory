@@ -5,7 +5,6 @@
  * Options: store, storageKey, logoSrc, initialTab. Everything is scoped to `root` (inv- classes, --inv-* vars).
  */
 import { STORAGE_KEY, TABS } from "./config.js";
-import { buildSeed } from "./data/catalog.js";
 import { createStore } from "./core/store.js";
 import { createInv } from "./core/inv.js";
 import { icon, esc } from "./lib/dom.js";
@@ -20,7 +19,7 @@ import { createReportsView } from "./views/reports.js";
 const SUBTITLE = { home: "Today", stock: "Stock by place", make: "Recipes and production", items: "Item catalog", rep: "Reports" };
 
 export function mountInventoryApp(root, options = {}) {
-  const store = options.store || createStore({ key: options.storageKey || STORAGE_KEY, seed: buildSeed });
+  const store = options.store || createStore({ key: options.storageKey || STORAGE_KEY });
   const inv = createInv(store);
   const logo = options.logoSrc || new URL("../assets/logo-64.png", import.meta.url).href;
 

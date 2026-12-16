@@ -16,7 +16,7 @@ export function createForms(ctx) {
   function categories(msg = "") {
     sheet.open({
       title: "Categories",
-      body: `<div class="inv-two"><input class="inv-input" name="newcat" placeholder="New category" autocomplete="off" aria-label="New category"><button type="submit" class="inv-btn">Add</button></div><p class="inv-help">${esc(msg)}</p>${inv.categories().map((c) => `<div class="inv-li"><span>${esc(c)}<small class="inv-sub">${inv.items().filter((i) => i.cat === c).length} items</small></span>${c === "General" ? "" : `<button type="button" class="inv-link inv-link--bad" data-sact="rmcat" data-cat="${esc(c)}">Remove</button>`}</div>`).join("")}`,
+      body: `<div class="inv-two"><input class="inv-input" name="newcat" placeholder="New category" autocomplete="off" aria-label="New category" data-focus><button type="submit" class="inv-btn">Add</button></div><p class="inv-help">${esc(msg)}</p>${inv.categories().map((c) => `<div class="inv-li"><span>${esc(c)}<small class="inv-sub">${inv.items().filter((i) => i.cat === c).length} items</small></span>${c === "General" ? "" : `<button type="button" class="inv-link inv-link--bad" data-sact="rmcat" data-cat="${esc(c)}">Remove</button>`}</div>`).join("")}`,
       onSubmit(fd) {
         const r = inv.addCategory(fd.get("newcat"));
         if (r.error) return r.error;
@@ -164,7 +164,7 @@ export function createForms(ctx) {
       body: `${it?.chk ? `<p class="inv-note"><span>The unit was guessed from the old list. Check it, then press Save.</span></p>` : ""}
         ${lbl("Name", `<input class="inv-input" name="name" value="${esc(v.name)}" autocomplete="off" data-focus>`)}
         <div class="inv-two">${lbl("Counted in", `<select class="inv-sel" name="unit">${UNITS.map((u) => `<option ${u === v.unit ? "selected" : ""}>${u}</option>`).join("")}</select>`)}
-        ${lbl("Category", catSelect(v.cat || "General"))}</div>
+        ${lbl("Category", catSelect(v.cat || "General"))}${lbl("Or add a new category", `<input class="inv-input" name="newcat" autocomplete="off">`)}</div>
         <fieldset class="inv-checks"><legend>Kept at</legend>${LOCS.map((l) => `<label class="inv-check"><input type="checkbox" name="locs" value="${l.id}" ${v.locs.includes(l.id) ? "checked" : ""}><span>${l.name}</span></label>`).join("")}</fieldset>
         <div class="inv-two">${lbl("Low-stock alert at", input("min", v.min || "", "0 = off"))}${lbl("Restock up to", input("max", v.max || "", "optional"))}</div>
         ${it ? "" : lbl("Stock on hand now (optional)", input("now", "", "0"))}
@@ -176,7 +176,7 @@ export function createForms(ctx) {
         ${it ? `<button type="button" class="inv-link inv-link--bad" data-sact="del">Delete this item</button>` : ""}`,
       onSubmit(fd) {
         const r = inv.saveItem({
-          id, name: fd.get("name"), unit: fd.get("unit"), cat: fd.get("cat"), locs: fd.getAll("locs"),
+          id, name: fd.get("name"), unit: fd.get("unit"), cat: String(fd.get("newcat") || "").trim() || fd.get("cat"), locs: fd.getAll("locs"),
           min: num(fd.get("min")), max: num(fd.get("max")), shelf: num(fd.get("shelf")), serv: num(fd.get("serv")),
           packName: fd.get("packName"), packQty: num(fd.get("packQty")), supplier: fd.get("supplier"),
         });

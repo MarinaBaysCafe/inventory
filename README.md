@@ -25,6 +25,19 @@ In the Firebase console: enable Authentication > Sign-in method > Google, and ad
 
 ## First run
 
+The app starts empty. Add your categories (Items > Add category), then your items.
+
+## Sign-in and sync
+In the Firebase console: enable Authentication > Sign-in method > Google, and add your site's domain under Authentication > Settings > Authorized domains. Data is stored at `users/{uid}/cafeInventory`, so each Google account has its own inventory.
+
+## Daily use
+
+- **Delivery arrives:** Stock > Receive delivery. Pick item, place, amount (or boxes), expiry. It loops for the next item.
+- **Take to Kitchen/Bar:** Move. **Used or wasted:** Use. **Real count differs:** Count (one item) or Count [place] (whole place, blank rows unchanged).
+- **Alerts:** set "Low-stock alert at" per item. Optional "Restock up to" sets the order quantity (default is twice the alert level).
+
+## First run
+
 The catalog is built from your old paper lists. Units were **guessed from names**, so Items > "Check unit" walks through them. Starting stock is zero: do one Count per place. Old data from the v1/v2 app is not imported (different format).
 
 ## Structure

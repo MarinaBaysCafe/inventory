@@ -35,7 +35,7 @@ export function createStockView(ctx) {
       html += rowHtml(it, st);
       n++;
     }
-    els.body.innerHTML = html || `<p class="inv-empty">${state.f === "low" ? "Nothing is low. Nice." : state.f === "exp" ? "Nothing is expiring." : "No items match."}</p>`;
+    els.body.innerHTML = html || `<p class="inv-empty">${state.f === "low" ? "Nothing is low. Nice." : state.f === "exp" ? "Nothing is expiring." : inv.items().length ? "No items match." : "No items yet. Add your first one with New item."}</p>`;
   }
 
   function mount() {
