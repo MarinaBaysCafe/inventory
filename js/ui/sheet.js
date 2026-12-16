@@ -1,7 +1,7 @@
 /** Bottom-sheet dialog plus small form helpers. */
 import { esc } from "../lib/dom.js";
 import { LOCS, locName } from "../config.js";
-import { parseQty, rnd } from "../lib/num.js";
+import { cleanQty, parseQty, rnd } from "../lib/num.js";
 
 export const KEEP = Symbol("keep-open");
 
@@ -47,7 +47,16 @@ export function createSheet(root) {
     const a = e.target.closest("[data-sact]");
     if (a) cfg?.onAct?.(a.dataset.sact, a, form());
   });
-  dlg.addEventListener("input", (e) => cfg?.onInput?.(e.target, form()));
+  dlg.addEventListener("input", (e) => {
+    const el = e.target;
+    // Number boxes accept digits and one decimal point only.
+    if (el.inputMode === "decimal" || el.getAttribute("inputmode") === "decimal") {
+      const [whole, ...rest] = cleanQty(el.value).split(".");
+      el.value = rest.length ? `${whole}.${rest.join("")}` : whole;
+    }
+    cfg?.onInput?.(el, form());
+  });
+  dlg.addEventListener("focusin", (e) => e.target.getAttribute("inputmode") === "decimal" && e.target.select());
   dlg.addEventListener("change", (e) => cfg?.onChange?.(e.target, form()));
   return { open, close, destroy: () => dlg.remove() };
 }

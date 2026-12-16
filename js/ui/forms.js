@@ -17,6 +17,52 @@ export function createForms(ctx) {
   const unitSelect = (sel) => `<select class="inv-sel" name="unit">${inv.units().map((u) => `<option ${u === sel ? "selected" : ""}>${esc(u)}</option>`).join("")}<option value="__new">+ New unit…</option></select><input class="inv-input inv-newcat" name="newunit" placeholder="New unit name" autocomplete="off" aria-label="New unit name">`;
   const unitValue = (fd) => (fd.get("unit") === "__new" ? String(fd.get("newunit") || "").trim() || "pc" : fd.get("unit"));
 
+  /** The paper sheet on screen: type IN and OUT, see what is left. */
+  function daily(loc) {
+    if (!loc) {
+      return sheet.open({
+        title: "Which place?",
+        body: LOCS.map((l) => `<button type="button" class="inv-btn" data-sact="${l.id}">${l.name}</button>`).join(""),
+        onAct: (a) => daily(a),
+      });
+    }
+    const its = inv.items().filter((it) => it.locs.includes(loc) || inv.qty(it.id, loc) > 0);
+    const box = (kind, it, label) => `<label><span>${label}</span><input class="inv-in" name="${kind}_${it.id}" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${label}: ${esc(it.name)}"></label>`;
+    const rows = its.map((it) => `<div class="inv-day" data-id="${esc(it.id)}" data-name="${esc(it.name.toLowerCase())}">
+      <span class="inv-day__n">${esc(it.name)}<small class="inv-sub">now ${esc(fmtQty(it, inv.qty(it.id, loc), false))}, left <b data-left>${inv.qty(it.id, loc)}</b></small></span>
+      ${box("i", it, "In")}${box("o", it, "Out")}</div>`).join("");
+    const val = (f, n) => parseQty(f.elements[n].value) ?? (f.elements[n].value.trim() ? NaN : 0);
+    const left = (f, id) => rnd(inv.qty(id, loc) + val(f, "i_" + id) - val(f, "o_" + id));
+    sheet.open({
+      title: `In and out: ${locName(loc)}`,
+      body: its.length ? `<input class="inv-input" type="search" name="find" placeholder="Find an item" aria-label="Find an item">${rows}` : `<p class="inv-empty">No items kept here yet. Add them in Setup.</p>`,
+      label: "Save all",
+      onInput(el, f) {
+        if (el.name === "find") {
+          f.querySelectorAll(".inv-day").forEach((r) => (r.hidden = !r.dataset.name.includes(el.value.trim().toLowerCase())));
+          return;
+        }
+        const row = el.closest(".inv-day");
+        if (!row) return;
+        const n = left(f, row.dataset.id);
+        row.querySelector("[data-left]").textContent = Number.isNaN(n) ? "?" : n;
+        row.classList.toggle("is-bad", !(n >= 0));
+      },
+      onSubmit(fd, f) {
+        const todo = its.map((it) => ({ it, i: val(f, "i_" + it.id), o: val(f, "o_" + it.id) })).filter((x) => x.i !== 0 || x.o !== 0);
+        if (!todo.length) return "Type an amount in In or Out.";
+        const bad = todo.find((x) => !(left(f, x.it.id) >= 0));
+        if (bad) return `Check ${bad.it.name}: you can't take out more than there is.`;
+        for (const { it, i, o } of todo) {
+          if (i > 0) inv.receive({ item: it.id, loc, qty: i });
+          if (o > 0) inv.use({ item: it.id, loc, qty: o });
+        }
+        ctx.refresh();
+        toast(`Saved ${todo.length} item${todo.length === 1 ? "" : "s"}.`);
+      },
+    });
+  }
+
   function pick(cb, title = "Which item?") {
     const list = (q) => {
       const s = q.trim().toLowerCase();
@@ -77,9 +123,9 @@ export function createForms(ctx) {
     const it = inv.item(id);
     const st = inv.status(it);
     const from = allLocIds().filter((l) => st.locs[l] > 0);
-    if (!from.length) return toast("Nothing in stock.");
+    if (!from.length) return toast("Nothing to take out yet. Add stock with In first.");
     sheet.open({
-      title: `Use ${it.name}`,
+      title: `Take out ${it.name}`,
       body: `${lbl("Taken from", locSelect("loc", from, from[0], (l) => fmtQty(it, st.locs[l], false)))}${lbl("How much", qtyField(it))}
         ${lbl("Why", choices("why", [["used", "Used or sold"], ["waste", "Spoiled"], ["expired", "Expired"]], "used"))}`,
       label: "Take out",
@@ -263,5 +309,5 @@ export function createForms(ctx) {
     });
   }
 
-  return { pick, delivery, receive, move, use, count, take, itemForm, bulk, recipeForm, produce };
+  return { daily, pick, delivery, receive, move, use, count, take, itemForm, bulk, recipeForm, produce };
 }
