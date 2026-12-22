@@ -21,8 +21,8 @@ export async function makePdf(html, filename) {
   let y = 16;
   for (const el of box.children) {
     if (el.tagName === "TABLE") {
-      doc.autoTable({ html: el, startY: y, margin: { left: 14, right: 14 }, styles: { fontSize: 9 }, headStyles: { fillColor: [16, 64, 80] } });
-      y = doc.lastAutoTable.finalY + 8;
+      doc.autoTable({ html: el, startY: y, margin: { left: 14, right: 14 }, styles: { fontSize: 7, cellPadding: 0.8 }, headStyles: { fillColor: [16, 64, 80] } });
+      y = doc.lastAutoTable.finalY + 5;
       continue;
     }
     const size = { H1: 18, H2: 13, H3: 11 }[el.tagName] || 10;

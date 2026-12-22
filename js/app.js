@@ -12,11 +12,10 @@ import { createSheet } from "./ui/sheet.js";
 import { createForms } from "./ui/forms.js";
 import { createHomeView } from "./views/home.js";
 import { createStockView } from "./views/stock.js";
-import { createMakeView } from "./views/make.js";
 import { createSetupView } from "./views/setup.js";
 import { createReportsView } from "./views/reports.js";
 
-const SUBTITLE = { home: "Today", stock: "Stock by place", make: "Recipes and production", items: "Setup", rep: "Reports" };
+const SUBTITLE = { home: "Today", stock: "Stock by place", items: "Setup", rep: "Reports" };
 
 export function mountInventoryApp(root, options = {}) {
   const store = options.store || createStore({ key: options.storageKey || STORAGE_KEY });
@@ -58,7 +57,7 @@ export function mountInventoryApp(root, options = {}) {
   };
   ctx.forms = createForms(ctx);
 
-  const views = { home: createHomeView(ctx), stock: createStockView(ctx), make: createMakeView(ctx), items: createSetupView(ctx), rep: createReportsView(ctx) };
+  const views = { home: createHomeView(ctx), stock: createStockView(ctx), items: createSetupView(ctx), rep: createReportsView(ctx) };
   const view = () => views[state.tab];
 
   function render() {

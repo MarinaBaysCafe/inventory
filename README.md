@@ -56,3 +56,9 @@ js/export/download.js  save a file from the browser
 js/lib/                small helpers (dates, numbers, DOM)
 tests/inv.test.mjs     run with: node --test
 ```
+
+## v4 changes (these replace any older notes above)
+- Places now include Comis. The Recipes tab is gone: use **Record yield** for the actual count made.
+- **Daily** screen takes deliveries with expiry dates; Enter jumps to the next box.
+- New items get a category from their name. **Setup > Settings > Add items from paper forms** loads the printed lists.
+- Count sheets fit one A4 page per place.

@@ -5,6 +5,7 @@ export const LOCS = [
   { id: "stock", name: "Stockroom" },
   { id: "kitchen", name: "Kitchen" },
   { id: "bar", name: "Bar" },
+  { id: "comis", name: "Comis" },
 ];
 export const LOC_BY_ID = Object.fromEntries(LOCS.map((l) => [l.id, l]));
 export const locName = (id) => LOC_BY_ID[id]?.name || id;
@@ -14,7 +15,6 @@ export const UNITS = ["pc", "pack", "box", "bottle", "can", "bag", "tray", "kg",
 export const TABS = [
   { id: "home", label: "Home", icon: "home" },
   { id: "stock", label: "Stock", icon: "box" },
-  { id: "make", label: "Recipes", icon: "pot" },
   { id: "rep", label: "Reports", icon: "doc" },
   { id: "items", label: "Setup", icon: "sliders" },
 ];

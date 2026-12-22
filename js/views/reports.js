@@ -18,7 +18,7 @@ export const settingsHtml = (s) => `
         <p class="inv-help">Theme</p>${segmented([{ value: "auto", label: "Auto" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }], s.theme, "theme-set", "Theme")}
         <label class="inv-lbl inv-lbl--top"><span>Warn about expiry this many days ahead</span><select class="inv-sel" id="inv-warn">${[1, 2, 3, 5, 7, 14].map((n) => `<option ${n === Number(s.warnDays) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <p class="inv-help inv-help--top">Without sign-in, data stays on this device. Save a backup now and then.</p>
-        <div class="inv-actions"><button type="button" class="inv-btn inv-btn--ghost" data-act="backup">Save backup</button><label class="inv-btn inv-btn--ghost">Restore backup<input type="file" id="inv-restore" accept=".json,application/json" hidden></label><button type="button" class="inv-link inv-link--bad" data-act="erase">Erase everything</button></div></section>`;
+        <div class="inv-actions"><button type="button" class="inv-btn" data-act="paper">Add items from paper forms</button><button type="button" class="inv-btn inv-btn--ghost" data-act="backup">Save backup</button><label class="inv-btn inv-btn--ghost">Restore backup<input type="file" id="inv-restore" accept=".json,application/json" hidden></label><button type="button" class="inv-link inv-link--bad" data-act="erase">Erase everything</button></div></section>`;
 
 export function createReportsView(ctx) {
   const { inv, store, els } = ctx;
@@ -40,7 +40,7 @@ export function createReportsView(ctx) {
   function actLine(m) {
     const where = m.type === "move" ? `${locName(m.from)} to ${locName(m.to)}` : locName(m.loc);
     const q = m.type === "count" ? `${m.qty > 0 ? "+" : ""}${m.qty}` : m.qty;
-    return `<div class="inv-li"><span>${LABEL[m.type] || m.type} ${esc(q)} ${esc(m.it.unit)} ${esc(m.it.name)}<small class="inv-sub">${esc(where)}${m.note ? ", " + esc(m.note) : ""}</small></span><span class="inv-li__r"><small>${esc(fmtDM(m.day))}</small></span></div>`;
+    return `<div class="inv-li"><span>${m.note === "Yield" ? "Made" : LABEL[m.type] || m.type} ${esc(q)} ${esc(m.it.unit)} ${esc(m.it.name)}<small class="inv-sub">${esc(where)}${m.note ? ", " + esc(m.note) : ""}</small></span><span class="inv-li__r"><small>${esc(fmtDM(m.day))}</small></span></div>`;
   }
 
   /** Plain, printer-friendly page: shopping list, expiry, stock on hand per place. */
@@ -81,11 +81,12 @@ export function createReportsView(ctx) {
     const g = groups(), exp = inv.expiryList(), act = inv.activity(25);
     const shop = Object.entries(g).map(([sup, xs]) => `<h3 class="inv-sec__t">${esc(sup)}</h3>${xs.map((x) => `<div class="inv-li"><span>${esc(x.it.name)}<small class="inv-sub">have ${esc(fmtQty(x.it, x.st.total, false))}${x.it.min ? `, alert at ${x.it.min}` : ""}</small></span><span class="inv-li__r">${esc(orderText(x.it, x.need))}</span></div>`).join("")}`).join("");
     els.body.innerHTML = `
-      <section class="inv-card"><h2>Count sheets</h2><p class="inv-help">PDF in the same layout as your paper forms.</p>${LOCS.map((l) => `<div class="inv-li"><span>${l.name}</span><span><button type="button" class="inv-btn inv-btn--sm" data-act="sheet" data-place="${l.id}">Blank</button> <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="sheet" data-place="${l.id}" data-filled="1">Today's numbers</button></span></div>`).join("")}</section>
+      <section class="inv-card"><h2>Count sheets</h2><p class="inv-help">One page per place, like your paper forms.</p><div class="inv-actions"><button type="button" class="inv-btn inv-btn--sm" data-act="sheet" data-place="all">Print all places (blank)</button></div>${LOCS.map((l) => `<div class="inv-li"><span>${l.name}</span><span><button type="button" class="inv-btn inv-btn--sm" data-act="sheet" data-place="${l.id}">Blank</button> <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="sheet" data-place="${l.id}" data-filled="1">Today's numbers</button></span></div>`).join("")}</section>
       <section class="inv-card"><h2>Shopping list</h2>${shop || `<p class="inv-help">Nothing is below its alert level. Items only appear here once they have a low-stock level.</p>`}
         <div class="inv-actions"><button type="button" class="inv-btn inv-btn--sm" data-act="copy">Copy list</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="shop-csv">Download CSV</button></div></section>
       <section class="inv-card"><h2>Expired and expiring</h2>${exp.length ? exp.map((x) => `<div class="inv-li"><span>${esc(x.it.name)}<small class="inv-sub">${esc(locName(x.b.loc))}, ${esc(fmtQty(x.it, x.b.qty, false))}</small></span><span class="inv-li__r ${x.days < 0 ? "is-bad" : ""}">${esc(expText(x.b.exp, x.days))}</span></div>`).join("") : `<p class="inv-help">Nothing is close to expiry. Dates are added when you receive stock.</p>`}
         ${exp.some((x) => x.days < 0) ? `<div class="inv-actions"><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="discard">Throw out all expired</button></div>` : ""}</section>
+      <section class="inv-card"><h2>Deliveries</h2>${inv.deliveries().map((m) => `<div class="inv-li"><span>${esc(m.it.name)}<small class="inv-sub">${esc(m.qty)} ${esc(m.it.unit)} to ${esc(locName(m.loc))}</small></span><span class="inv-li__r">${esc(fmtDM(m.day))}<small>${m.exp ? "expires " + esc(fmtDM(m.exp)) : "no expiry"}</small></span></div>`).join("") || `<p class="inv-help">No deliveries recorded yet.</p>`}</section>
       <section class="inv-card"><h2>Full report</h2><p class="inv-help">Shopping list, expiry and stock on hand in one PDF or printout.</p><div class="inv-actions"><button type="button" class="inv-btn inv-btn--sm" data-act="pdf">Create PDF</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="print">Print</button></div></section>
       <section class="inv-card"><h2>Stock on hand</h2><p class="inv-help">Every item with totals per place, for a spreadsheet.</p><div class="inv-actions"><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="stock-csv">Download CSV</button></div></section>
       <details class="inv-card inv-fold"><summary>Recent activity</summary>${act.length ? act.map(actLine).join("") : `<p class="inv-help">Nothing yet.</p>`}</details>
@@ -104,6 +105,9 @@ export function createReportsView(ctx) {
     const t = e.target.closest("[data-act]");
     if (!t) return;
     switch (t.dataset.act) {
+      case "paper":
+        ctx.toast(`${inv.loadPaper()} items added.`);
+        break;
       case "copy":
         try { await navigator.clipboard.writeText(shoppingText()); ctx.toast("Copied."); } catch { ctx.toast("Could not copy. Use the CSV instead."); }
         break;

@@ -36,6 +36,13 @@ export function createSheet(root) {
       p.hidden = false;
     } else if (r !== KEEP) close();
   });
+  // Enter jumps to the next amount box instead of saving a half-filled list.
+  dlg.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !e.target.classList.contains("inv-in")) return;
+    e.preventDefault();
+    const all = [...dlg.querySelectorAll(".inv-in")].filter((x) => x.offsetParent);
+    all[all.indexOf(e.target) + 1]?.focus();
+  });
   dlg.addEventListener("click", (e) => {
     if (e.target === dlg || e.target.closest("[data-close]")) return close();
     const step = e.target.closest("[data-step]");

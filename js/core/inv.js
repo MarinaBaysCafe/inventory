@@ -5,6 +5,8 @@
  */
 import { rnd, uid } from "../lib/num.js";
 import { fromKey, shiftDay, todayKey } from "../lib/dates.js";
+import { guessCat } from "../lib/category.js";
+import { SEED } from "../data/seed.js";
 import { LOCS, UNITS, locName } from "../config.js";
 
 const BIG = "9999-99-99";
@@ -65,10 +67,10 @@ export function createInv(store) {
     m.push({ t: Date.now(), day: todayKey(), type, item: id, ...extra });
     if (m.length > 2000) m.splice(0, m.length - 2000);
   }
-  function addBatch(id, loc, q, exp) {
-    const ex = D().batches.find((b) => b.item === id && b.loc === loc && (b.exp || "") === (exp || "") && b.qty > 0);
+  function addBatch(id, loc, q, exp, recv = todayKey()) {
+    const ex = D().batches.find((b) => b.item === id && b.loc === loc && (b.exp || "") === (exp || "") && b.recv === recv && b.qty > 0);
     if (ex) ex.qty = rnd(ex.qty + q);
-    else D().batches.push({ id: uid(), item: id, loc, qty: rnd(q), exp: exp || "", recv: todayKey() });
+    else D().batches.push({ id: uid(), item: id, loc, qty: rnd(q), exp: exp || "", recv });
     bust();
   }
   /** FIFO take. Returns [{exp,qty}] or null when there is not enough. */
@@ -82,7 +84,7 @@ export function createInv(store) {
       const t = Math.min(b.qty, need);
       b.qty = rnd(b.qty - t);
       need = rnd(need - t);
-      out.push({ exp: b.exp, qty: t });
+      out.push({ exp: b.exp, recv: b.recv, qty: t });
     }
     D().batches = D().batches.filter((b) => b.qty > 0);
     bust();
@@ -109,7 +111,7 @@ export function createInv(store) {
     if (from === to) return err("Pick two different places.");
     const t = take(id, from, q);
     if (!t) return err(`Only ${fmtQty(item(id), qty(id, from))} in ${locName(from)}.`);
-    for (const x of t) addBatch(id, to, x.qty, x.exp);
+    for (const x of t) addBatch(id, to, x.qty, x.exp, x.recv);
     log("move", id, { from, to, qty: rnd(q) });
     done();
     return ok();
@@ -229,19 +231,41 @@ export function createInv(store) {
   function bulkAdd(text, locs, cat) {
     let n = 0;
     const skipped = [];
-    cat = keepCat(cat);
+    const auto = cat === "__auto";
+    if (!auto) cat = keepCat(cat);
     for (const line of String(text).split("\n")) {
       const [nm, u, mn] = line.split(/[,|\t]/).map((s) => s.trim());
       if (!nm) continue;
       const had = itemByName(nm);
+      const c = auto ? keepCat(guessCat(nm, D().items, locs)) : cat;
       if (had) { had.locs = [...new Set([...had.locs, ...locs])]; skipped.push(nm); continue; }
       const known = units().find((x) => x.toLowerCase() === (u || "").toLowerCase());
-      D().items.push({ id: uid(), name: nm, cat, unit: known || "pc", pack: null, locs: [...locs], min: Number(mn) || 0, max: 0, shelf: 0, serv: 0, supplier: "", chk: !known, had: false });
+      D().items.push({ id: uid(), name: nm, cat: c, unit: known || "pc", pack: null, locs: [...locs], min: Number(mn) || 0, max: 0, shelf: 0, serv: 0, supplier: "", chk: !known, had: false });
       n++;
     }
     if (n || skipped.length) done();
     return { n, skipped };
   }
+
+  /** Adds anything on the paper forms that is missing. Never changes stock. */
+  function loadPaper() {
+    let n = 0;
+    for (const [loc, text] of Object.entries(SEED)) {
+      let cat = "General";
+      for (const line of text.split("\n")) {
+        if (line[0] === "#") { cat = keepCat(line.slice(2)); continue; }
+        let it = itemByName(line);
+        if (!it) {
+          D().items.push((it = { id: uid(), name: line, cat, unit: "pc", pack: null, locs: [], min: 0, max: 0, shelf: 0, serv: 0, supplier: "", chk: true, had: false }));
+          n++;
+        } else if (it.cat === "General") it.cat = cat;
+        if (!it.locs.includes(loc)) it.locs.push(loc);
+      }
+    }
+    done();
+    return n;
+  }
+  const deliveries = (n = 50) => activity(2000).filter((m) => m.type === "in" && !/^(Yield|Made )/.test(m.note || "")).slice(0, n);
 
   function saveRecipe(f) {
     if (!String(f.name || "").trim()) return err("Give the recipe a name.");
@@ -342,7 +366,7 @@ export function createInv(store) {
   const activity = (n = 30) => D().moves.slice(-n).reverse().map((m) => ({ ...m, it: item(m.item) })).filter((m) => m.it);
 
   return {
-    item, itemByName, items, units, addUnit, removeUnit, categories, addCategory, removeCategory, recipe, batches, qty, status, daysLeft, receive, move, use, count, discardExpired,
+    loadPaper, deliveries, item, itemByName, items, units, addUnit, removeUnit, categories, addCategory, removeCategory, recipe, batches, qty, status, daysLeft, receive, move, use, count, discardExpired,
     saveItem, deleteItem, bulkAdd, saveRecipe, deleteRecipe, canMake, produce, lowList, expiryList, overview, activity,
   };
 }

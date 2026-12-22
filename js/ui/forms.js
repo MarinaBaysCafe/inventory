@@ -4,6 +4,7 @@ import { num, parseQty, rnd } from "../lib/num.js";
 import { shiftDay, todayKey } from "../lib/dates.js";
 import { LOCS, locName } from "../config.js";
 import { fmtQty } from "../core/inv.js";
+import { guessCat } from "../lib/category.js";
 import { KEEP, lbl, choices, locSelect, qtyField, readQty, allLocIds } from "./sheet.js";
 
 export function createForms(ctx) {
@@ -30,11 +31,11 @@ export function createForms(ctx) {
     const box = (kind, it, label) => `<label><span>${label}</span><input class="inv-in" name="${kind}_${it.id}" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${label}: ${esc(it.name)}"></label>`;
     const rows = its.map((it) => `<div class="inv-day" data-id="${esc(it.id)}" data-name="${esc(it.name.toLowerCase())}">
       <span class="inv-day__n">${esc(it.name)}<small class="inv-sub">now ${esc(fmtQty(it, inv.qty(it.id, loc), false))}, left <b data-left>${inv.qty(it.id, loc)}</b></small></span>
-      ${box("i", it, "In")}${box("o", it, "Out")}</div>`).join("");
+      ${box("i", it, "In")}${box("o", it, "Out")}<label class="inv-day__e" hidden><span>Expiry of this delivery (empty if none)</span><input class="inv-input" type="date" name="e_${it.id}" value="${it.shelf > 0 ? shiftDay(todayKey(), it.shelf) : ""}"></label></div>`).join("");
     const val = (f, n) => parseQty(f.elements[n].value) ?? (f.elements[n].value.trim() ? NaN : 0);
     const left = (f, id) => rnd(inv.qty(id, loc) + val(f, "i_" + id) - val(f, "o_" + id));
     sheet.open({
-      title: `In and out: ${locName(loc)}`,
+      title: `Delivery, in and out: ${locName(loc)}`,
       body: its.length ? `<input class="inv-input" type="search" name="find" placeholder="Find an item" aria-label="Find an item">${rows}` : `<p class="inv-empty">No items kept here yet. Add them in Setup.</p>`,
       label: "Save all",
       onInput(el, f) {
@@ -44,6 +45,7 @@ export function createForms(ctx) {
         }
         const row = el.closest(".inv-day");
         if (!row) return;
+        row.querySelector(".inv-day__e").hidden = !(val(f, "i_" + row.dataset.id) > 0);
         const n = left(f, row.dataset.id);
         row.querySelector("[data-left]").textContent = Number.isNaN(n) ? "?" : n;
         row.classList.toggle("is-bad", !(n >= 0));
@@ -54,7 +56,7 @@ export function createForms(ctx) {
         const bad = todo.find((x) => !(left(f, x.it.id) >= 0));
         if (bad) return `Check ${bad.it.name}: you can't take out more than there is.`;
         for (const { it, i, o } of todo) {
-          if (i > 0) inv.receive({ item: it.id, loc, qty: i });
+          if (i > 0) inv.receive({ item: it.id, loc, qty: i, exp: f.elements["e_" + it.id].value });
           if (o > 0) inv.use({ item: it.id, loc, qty: o });
         }
         ctx.refresh();
@@ -188,12 +190,13 @@ export function createForms(ctx) {
   function itemForm(id) {
     const it = id ? inv.item(id) : null;
     const v = it || { name: "", cat: "", unit: "pc", pack: null, locs: ["stock"], min: "", max: "", shelf: "", serv: "", supplier: "" };
+    let picked = !!it;
     sheet.open({
       title: it ? "Edit item" : "New item",
       body: `${it?.chk ? `<p class="inv-note"><span>The unit was guessed from the old list. Check it, then press Save.</span></p>` : ""}
         ${lbl("Name", `<input class="inv-input" name="name" value="${esc(v.name)}" autocomplete="off" data-focus>`)}
         <div class="inv-two">${lbl("Counted in", unitSelect(v.unit))}
-        ${lbl("Category", catSelect(v.cat || "General"))}</div>
+        ${lbl("Category (picked from the name)", catSelect(v.cat || "General"))}</div>
         <fieldset class="inv-checks"><legend>Kept at</legend>${LOCS.map((l) => `<label class="inv-check"><input type="checkbox" name="locs" value="${l.id}" ${v.locs.includes(l.id) ? "checked" : ""}><span>${l.name}</span></label>`).join("")}</fieldset>
         ${it ? "" : lbl("How many you have now (optional)", input("now", "", "0"))}
         <details class="inv-more" ${v.min ? "open" : ""}><summary>Alerts and extras (optional)</summary>
@@ -203,6 +206,14 @@ export function createForms(ctx) {
           ${lbl("Supplier", `<input class="inv-input" name="supplier" value="${esc(v.supplier || "")}" autocomplete="off">`)}
         </details>
         ${it ? `<button type="button" class="inv-link inv-link--bad" data-sact="del">Delete this item</button>` : ""}`,
+      onInput(el, f) {
+        if (el.name === "cat") picked = true;
+        if (picked || (el.name !== "name" && el.name !== "locs")) return;
+        const c = guessCat(el.form.elements.name.value, inv.items(), new FormData(f).getAll("locs"));
+        const s = f.elements.cat;
+        if (![...s.options].some((o) => o.value === c)) s.add(new Option(c, c), 0);
+        s.value = c;
+      },
       onSubmit(fd) {
         const r = inv.saveItem({
           id, name: fd.get("name"), unit: unitValue(fd), cat: catValue(fd), locs: fd.getAll("locs"),
@@ -231,7 +242,7 @@ export function createForms(ctx) {
       title: "Add many items",
       body: `${lbl("Item names, one per line", `<textarea class="inv-input inv-ta inv-ta--sm" name="text" spellcheck="false" placeholder="Fresh milk&#10;Oat milk&#10;Beans" data-focus></textarea>`)}
         ${lbl("Counted in", unitSelect("pc"))}
-        ${lbl("Category", catSelect("General"))}
+        ${lbl("Category", catSelect("General").replace('<option ', '<option value="__auto" selected>Automatic, from each name</option><option '))}
         ${lbl("Kept at", `<span class="inv-checks">${LOCS.map((l, i) => `<label class="inv-check"><input type="checkbox" name="locs" value="${l.id}" ${i === 0 ? "checked" : ""}><span>${l.name}</span></label>`).join("")}</span>`)}`,
       label: "Add items",
       onSubmit(fd) {
@@ -247,67 +258,24 @@ export function createForms(ctx) {
     });
   }
 
-  const opts = (sel) => `<option value="">Choose item</option>` + inv.items().map((i) => `<option value="${i.id}" ${i.id === sel ? "selected" : ""}>${esc(i.name)} (${esc(i.unit)})</option>`).join("");
-  const ingRow = (g = {}) => `<div class="inv-ing"><select class="inv-sel" name="ing" aria-label="Ingredient">${opts(g.item)}</select><input class="inv-input" name="iq" inputmode="decimal" placeholder="Qty" value="${g.qty ?? ""}" aria-label="Quantity"><button type="button" class="inv-x" data-sact="rm" aria-label="Remove">&times;</button></div>`;
-
-  function recipeForm(id) {
-    const r = id ? inv.recipe(id) : { name: "", servings: "", ingredients: [{}, {}], makes: "", yield: "", loc: "kitchen" };
-    sheet.open({
-      title: id ? "Edit recipe" : "New recipe",
-      body: `${r.sample ? `<p class="inv-note"><span>This is a sample estimate. Change it to match your kitchen.</span></p>` : ""}
-        ${lbl("Name", `<input class="inv-input" name="name" value="${esc(r.name)}" autocomplete="off" data-focus>`)}
-        ${lbl("Servings one batch makes", input("servings", r.servings || "", "estimate is fine"))}
-        <div><p class="inv-help">Ingredients for ONE batch, in each item's own unit.</p><div data-ings>${r.ingredients.map(ingRow).join("")}</div>
-        <button type="button" class="inv-link" data-sact="add">+ Add ingredient</button></div>
-        <details class="inv-more" ${r.makes ? "open" : ""}><summary>Makes a prepared item (optional)</summary>
-          ${lbl("Prepared item it produces", `<select class="inv-sel" name="makes">${opts(r.makes).replace("Choose item", "Nothing, served directly")}</select>`)}
-          ${lbl("Amount per batch (in that item's unit)", input("yield", r.yield || ""))}</details>
-        ${lbl("Usually made at", locSelect("loc", allLocIds(), r.loc || "kitchen"))}
-        ${id ? `<button type="button" class="inv-link inv-link--bad" data-sact="del">Delete this recipe</button>` : ""}`,
-      onSubmit(fd) {
-        const ids = fd.getAll("ing"), qs = fd.getAll("iq");
-        const res = inv.saveRecipe({
-          id, name: fd.get("name"), servings: num(fd.get("servings")), makes: fd.get("makes"), yield: num(fd.get("yield")), loc: fd.get("loc"),
-          ingredients: ids.map((x, i) => ({ item: x, qty: num(qs[i]) })),
-        });
-        if (res.error) return res.error;
-        ctx.refresh();
-        toast("Recipe saved.");
-      },
-      onAct(a, el, f) {
-        if (a === "add") f.querySelector("[data-ings]").insertAdjacentHTML("beforeend", ingRow());
-        else if (a === "rm") el.closest(".inv-ing").remove();
-        else if (a === "del" && confirm(`Delete ${r.name}?`)) {
-          inv.deleteRecipe(id);
-          sheet.close();
+  /** Production: just record what was actually made and counted. */
+  function made() {
+    pick((id) => {
+      const it = inv.item(id);
+      sheet.open({
+        title: `Yield: ${it.name}`,
+        body: `${lbl("Kept at", locSelect("loc", orderLocs(it), it.locs[0]))}${lbl("Actual count made", qtyField(it))}
+          ${lbl("Expiry date", `<input class="inv-input" type="date" name="exp" value="${it.shelf > 0 ? shiftDay(todayKey(), it.shelf) : ""}">`)}`,
+        label: "Save yield",
+        onSubmit(fd) {
+          const r = inv.receive({ item: id, loc: fd.get("loc"), qty: readQty(fd), exp: fd.get("exp") || "", note: "Yield" });
+          if (r.error) return r.error;
           ctx.refresh();
-        }
-      },
-    });
+          toast("Yield saved.");
+        },
+      });
+    }, "What did you make?");
   }
 
-  function produce(rid) {
-    const r = inv.recipe(rid);
-    const summary = (n) =>
-      `<ul class="inv-list">${r.ingredients.map((g) => {
-        const it = inv.item(g.item);
-        if (!it) return "";
-        const need = rnd(g.qty * n), have = inv.qty(g.item);
-        return `<li class="${have + 1e-9 < need ? "is-short" : ""}"><span>${esc(it.name)}</span><b>${need} ${esc(it.unit)}</b><small>have ${have}</small></li>`;
-      }).join("")}</ul>${r.servings ? `<p class="inv-help">About ${rnd(r.servings * n)} servings.</p>` : ""}`;
-    sheet.open({
-      title: `Make ${r.name}`,
-      body: `${lbl("Batches", input("n", "1"), "")}${lbl("Made at", locSelect("loc", allLocIds(), r.loc || "kitchen"))}<div data-sum>${summary(1)}</div>`,
-      label: "Make it",
-      onInput: (el, f) => el.name === "n" && (f.querySelector("[data-sum]").innerHTML = summary(num(el.value))),
-      onSubmit(fd) {
-        const res = inv.produce(rid, num(fd.get("n")), fd.get("loc"));
-        if (res.error) return res.error;
-        ctx.refresh();
-        toast(res.servings ? `Made about ${res.servings} servings. Ingredients deducted.` : "Done. Ingredients deducted.");
-      },
-    });
-  }
-
-  return { daily, pick, delivery, receive, move, use, count, take, itemForm, bulk, recipeForm, produce };
+  return { daily, made, pick, delivery, receive, move, use, count, take, itemForm, bulk };
 }

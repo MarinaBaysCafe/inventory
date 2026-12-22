@@ -232,3 +232,5 @@ select:has(option[value="__new"]:checked) + .inv-newcat { display: block; }
 .inv-day.is-bad .inv-sub { color: var(--inv-danger); }
 .inv-input, .inv-sel, .inv-in { color: var(--inv-ink); font-size: 16px; }
 @media (max-width: 420px) { .inv-two { grid-template-columns: 1fr; } }
+.inv-day__e { grid-column: 1 / -1; text-align: left; }
+@media print { .inv-printarea table { font-size: 8pt; } .inv-app .inv-printarea th, .inv-app .inv-printarea td { padding: 1px 4px; } }
