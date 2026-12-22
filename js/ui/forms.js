@@ -240,7 +240,7 @@ export function createForms(ctx) {
   function bulk() {
     sheet.open({
       title: "Add many items",
-      body: `${lbl("Item names, one per line", `<textarea class="inv-input inv-ta inv-ta--sm" name="text" spellcheck="false" placeholder="Fresh milk&#10;Oat milk&#10;Beans" data-focus></textarea>`)}
+      body: `${lbl("Item names, one per line. [Category] and === BAR === headings work too", `<textarea class="inv-input inv-ta inv-ta--sm" name="text" spellcheck="false" placeholder="Fresh milk&#10;Oat milk&#10;Beans" data-focus></textarea>`)}
         ${lbl("Counted in", unitSelect("pc"))}
         ${lbl("Category", catSelect("General").replace('<option ', '<option value="__auto" selected>Automatic, from each name</option><option '))}
         ${lbl("Kept at", `<span class="inv-checks">${LOCS.map((l, i) => `<label class="inv-check"><input type="checkbox" name="locs" value="${l.id}" ${i === 0 ? "checked" : ""}><span>${l.name}</span></label>`).join("")}</span>`)}`,
@@ -249,7 +249,7 @@ export function createForms(ctx) {
         const locs = fd.getAll("locs");
         if (!locs.length) return "Pick where they are kept.";
         if (fd.get("unit") === "__new") inv.addUnit(unitValue(fd));
-        const text = String(fd.get("text")).split("\n").map((l) => (!l.trim() || l.includes(",") ? l : `${l}, ${unitValue(fd)}`)).join("\n");
+        const text = String(fd.get("text")).split("\n").map((l) => (!l.trim() || l.includes(",") || /^\s*(===|\[|--)/.test(l) ? l : `${l}, ${unitValue(fd)}`)).join("\n");
         const r = inv.bulkAdd(text, locs, catValue(fd));
         if (!r.n && !r.skipped.length) return "Type at least one item.";
         ctx.refresh();

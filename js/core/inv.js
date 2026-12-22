@@ -233,14 +233,26 @@ export function createInv(store) {
     const skipped = [];
     const auto = cat === "__auto";
     if (!auto) cat = keepCat(cat);
+    // Optional headings: "=== BAR ===" sets the place, "[Dairy]" the category, "-- shelf --" is skipped.
+    let at = locs, head = "";
     for (const line of String(text).split("\n")) {
+      const t = line.trim();
+      const place = /^===\s*(.+?)\s*===$/.exec(t);
+      if (place) {
+        const l = LOCS.find((x) => x.name.toLowerCase() === place[1].toLowerCase());
+        at = l ? [l.id] : locs;
+        head = "";
+        continue;
+      }
+      if (/^\[.+\]$/.test(t)) { head = keepCat(t.slice(1, -1)); continue; }
+      if (/^--.*--$/.test(t)) continue;
       const [nm, u, mn] = line.split(/[,|\t]/).map((s) => s.trim());
       if (!nm) continue;
       const had = itemByName(nm);
-      const c = auto ? keepCat(guessCat(nm, D().items, locs)) : cat;
-      if (had) { had.locs = [...new Set([...had.locs, ...locs])]; skipped.push(nm); continue; }
+      const c = head || (auto ? keepCat(guessCat(nm, D().items, at)) : cat);
+      if (had) { had.locs = [...new Set([...had.locs, ...at])]; if (head && had.cat === "General") had.cat = head; skipped.push(nm); continue; }
       const known = units().find((x) => x.toLowerCase() === (u || "").toLowerCase());
-      D().items.push({ id: uid(), name: nm, cat: c, unit: known || "pc", pack: null, locs: [...locs], min: Number(mn) || 0, max: 0, shelf: 0, serv: 0, supplier: "", chk: !known, had: false });
+      D().items.push({ id: uid(), name: nm, cat: c, unit: known || "pc", pack: null, locs: [...at], min: Number(mn) || 0, max: 0, shelf: 0, serv: 0, supplier: "", chk: !known, had: false });
       n++;
     }
     if (n || skipped.length) done();
@@ -258,7 +270,7 @@ export function createInv(store) {
         if (!it) {
           D().items.push((it = { id: uid(), name: line, cat, unit: "pc", pack: null, locs: [], min: 0, max: 0, shelf: 0, serv: 0, supplier: "", chk: true, had: false }));
           n++;
-        } else if (it.cat === "General") it.cat = cat;
+        } else if (it.cat === "General" || (cat === "Dry goods" && it.cat === "Produce")) it.cat = cat;
         if (!it.locs.includes(loc)) it.locs.push(loc);
       }
     }
