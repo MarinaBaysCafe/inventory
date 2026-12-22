@@ -60,3 +60,4 @@ button.addEventListener("click", async () => {
 
 guest();
 import("./cloud/firebase.js").then((m) => { cloud = m; m.watchUser(account); }).catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

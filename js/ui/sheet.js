@@ -38,6 +38,10 @@ export function createSheet(root) {
   });
   // Enter jumps to the next amount box instead of saving a half-filled list.
   dlg.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.type === "search") {
+      e.preventDefault();
+      return [...dlg.querySelectorAll(".inv-in")].find((x) => x.offsetParent)?.focus();
+    }
     if (e.key !== "Enter" || !e.target.classList.contains("inv-in")) return;
     e.preventDefault();
     const all = [...dlg.querySelectorAll(".inv-in")].filter((x) => x.offsetParent);

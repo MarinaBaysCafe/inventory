@@ -1,3 +1,5 @@
+import { readSheets } from "../export/pdf-import.js";
+import { LOCS as PLACES } from "../config.js";
 /** Shopping list, expiry report, activity, CSV export, settings and backup. */
 import { esc, segmented } from "../lib/dom.js";
 import { LOCS, locName } from "../config.js";
@@ -18,7 +20,7 @@ export const settingsHtml = (s) => `
         <p class="inv-help">Theme</p>${segmented([{ value: "auto", label: "Auto" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }], s.theme, "theme-set", "Theme")}
         <label class="inv-lbl inv-lbl--top"><span>Warn about expiry this many days ahead</span><select class="inv-sel" id="inv-warn">${[1, 2, 3, 5, 7, 14].map((n) => `<option ${n === Number(s.warnDays) ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <p class="inv-help inv-help--top">Without sign-in, data stays on this device. Save a backup now and then.</p>
-        <div class="inv-actions"><button type="button" class="inv-btn" data-act="paper">Add items from paper forms</button><button type="button" class="inv-btn inv-btn--ghost" data-act="backup">Save backup</button><label class="inv-btn inv-btn--ghost">Restore backup<input type="file" id="inv-restore" accept=".json,application/json" hidden></label><button type="button" class="inv-link inv-link--bad" data-act="erase">Erase everything</button></div></section>`;
+        <div class="inv-actions"><button type="button" class="inv-btn" data-act="paper">Add items from paper forms</button><label class="inv-btn inv-btn--ghost">Import PDF sheets<input type="file" id="inv-pdf" accept=".pdf,application/pdf" hidden></label><button type="button" class="inv-btn inv-btn--ghost" data-act="backup">Save backup</button><label class="inv-btn inv-btn--ghost">Restore backup<input type="file" id="inv-restore" accept=".json,application/json" hidden></label><button type="button" class="inv-link inv-link--bad" data-act="erase">Erase everything</button></div></section>`;
 
 export function createReportsView(ctx) {
   const { inv, store, els } = ctx;
@@ -144,7 +146,36 @@ export function createReportsView(ctx) {
         break;
     }
   }
+  async function importPdf(input) {
+    const file = input.files[0];
+    input.value = "";
+    if (!file) return;
+    let rows;
+    try {
+      ctx.toast("Reading the PDF…");
+      rows = await readSheets(await file.arrayBuffer(), PLACES.map((l) => l.name));
+    } catch {
+      return ctx.toast("Could not read that PDF. Check your internet connection and the file.");
+    }
+    if (!rows.length) return ctx.toast("No items found. Photos, scans and other layouts can't be read.");
+    const places = [...new Set(rows.map((r) => r.place))];
+    if (!confirm(`Found ${rows.length} item lines for ${places.join(", ")}. Add the missing ones?`)) return;
+    const catOf = (r) => (r.cat === "Cabinet/Shelf" ? "Dry goods" : r.cat === "Cleaning, safety & fuel" ? (/\bgas\b/i.test(r.name) ? "Fuel" : "Cleaning & safety") : r.cat || "General");
+    const clean = (n) => n.replace(/[,|\t]+/g, " ");
+    const res = inv.bulkAdd(rows.map((r) => `=== ${r.place} ===\n[${catOf(r)}]\n${clean(r.name)}`).join("\n"), [PLACES[0].id], "General");
+    const counted = rows.filter((r) => /^\d+(\.\d+)?$/.test(r.ci));
+    if (counted.length && confirm(`${counted.length} lines have a number under CI. Set stock to those counts too?`)) {
+      for (const r of counted) {
+        const it = inv.items().find((i) => i.name.toLowerCase() === clean(r.name).toLowerCase());
+        if (it) inv.count({ item: it.id, loc: PLACES.find((l) => l.name === r.place).id, qty: Number(r.ci) });
+      }
+    }
+    ctx.toast(`Added ${res.n} new item${res.n === 1 ? "" : "s"}.`);
+    ctx.refresh();
+  }
+
   function onChange(e) {
+    if (e.target.id === "inv-pdf") return importPdf(e.target);
     const el = e.target;
     if (el.id === "inv-warn") { store.data.settings.warnDays = Number(el.value); store.touch(); }
     else if (el.id === "inv-restore" && el.files[0]) {

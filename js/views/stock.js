@@ -48,7 +48,7 @@ export function createStockView(ctx) {
       <details class="inv-more" ${state.cat || state.sort !== "cat" ? "open" : ""}><summary>Filter and sort</summary>${sortBar(inv, state)}</details>
       <div class="inv-chips">${chips}</div>
       <div class="inv-seg" role="group" aria-label="Show">${filters.map(([v, l]) => `<button type="button" data-filter="${v}" aria-pressed="${state.f === v}">${l}</button>`).join("")}</div>
-      <div class="inv-actions inv-actions--tight"><button type="button" class="inv-btn inv-btn--sm" data-act="daily">Daily in and out</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="delivery">Receive delivery</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="made">Record yield</button>${state.loc ? `<button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="take">Count ${esc(locName(state.loc))}</button>` : ""}<button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="new">New item</button></div>`;
+      <div class="inv-actions inv-actions--tight"><button type="button" class="inv-btn inv-btn--sm" data-act="quick">Quick entry</button><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-act="new">New item</button></div>`;
     paintList();
   }
 
@@ -63,10 +63,7 @@ export function createStockView(ctx) {
     }
     const id = t.closest(".inv-row")?.dataset.id;
     const a = t.dataset.act;
-    if (a === "daily") forms.daily(state.loc);
-    else if (a === "made") forms.made();
-    else if (a === "delivery") forms.delivery();
-    else if (a === "take") forms.take(state.loc);
+    if (a === "quick") forms.quick(state.loc);
     else if (a === "new") forms.itemForm(null);
     else if (id && forms[{ recv: "receive", move: "move", use: "use", count: "count" }[a]]) forms[{ recv: "receive", move: "move", use: "use", count: "count" }[a]](id);
   }

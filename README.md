@@ -21,7 +21,7 @@ Sign-in is optional. Without it, data stays on the device.
 
 ## Daily use
 
-- **Delivery arrives:** Stock > Receive delivery. Pick item, place, amount (or boxes), expiry. It loops for the next item.
+- **Delivery arrives:** Quick entry > Delivery. Pick the place, type the amounts and expiry dates, save once.
 - **Take to Kitchen/Bar:** Move. **Used or wasted:** Use. **Real count differs:** Count (one item) or Count [place] (whole place, blank rows unchanged).
 - **Alerts:** set "Low-stock alert at" per item. Optional "Restock up to" sets the order quantity (default is twice the alert level).
 
@@ -34,7 +34,7 @@ In the Firebase console: enable Authentication > Sign-in method > Google, and ad
 
 ## Daily use
 
-- **Delivery arrives:** Stock > Receive delivery. Pick item, place, amount (or boxes), expiry. It loops for the next item.
+- **Delivery arrives:** Quick entry > Delivery. Pick the place, type the amounts and expiry dates, save once.
 - **Take to Kitchen/Bar:** Move. **Used or wasted:** Use. **Real count differs:** Count (one item) or Count [place] (whole place, blank rows unchanged).
 - **Alerts:** set "Low-stock alert at" per item. Optional "Restock up to" sets the order quantity (default is twice the alert level).
 
@@ -58,7 +58,8 @@ tests/inv.test.mjs     run with: node --test
 ```
 
 ## v4 changes (these replace any older notes above)
-- Places now include Comis. The Recipes tab is gone: use **Record yield** for the actual count made.
+- Places now include Comis. The Recipes tab is gone: use **Quick entry > Made** for the actual count made.
 - **Daily** screen takes deliveries with expiry dates; Enter jumps to the next box.
 - New items get a category from their name. **Setup > Settings > Add items from paper forms** loads the printed lists.
-- Count sheets fit one A4 page per place.
+- Count sheets fit one letter page per place, in the same layout as the paper forms. Setup > Settings > Import PDF sheets reads them back (typed PDFs only, not scans).
+- Updates: upload the new files, then reload the app (GitHub Pages can take about 10 minutes).

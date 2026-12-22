@@ -1,11 +1,11 @@
-/** Every pop-up form: receive, move, use, count, stock take, item, bulk add, recipe, produce. */
+/** Every pop-up form: quick entry, receive, move, use, count, item, bulk add. */
 import { esc } from "../lib/dom.js";
 import { num, parseQty, rnd } from "../lib/num.js";
 import { shiftDay, todayKey } from "../lib/dates.js";
 import { LOCS, locName } from "../config.js";
 import { fmtQty } from "../core/inv.js";
 import { guessCat } from "../lib/category.js";
-import { KEEP, lbl, choices, locSelect, qtyField, readQty, allLocIds } from "./sheet.js";
+import { lbl, choices, locSelect, qtyField, readQty, allLocIds } from "./sheet.js";
 
 export function createForms(ctx) {
   const { inv, sheet, toast } = ctx;
@@ -18,51 +18,96 @@ export function createForms(ctx) {
   const unitSelect = (sel) => `<select class="inv-sel" name="unit">${inv.units().map((u) => `<option ${u === sel ? "selected" : ""}>${esc(u)}</option>`).join("")}<option value="__new">+ New unit…</option></select><input class="inv-input inv-newcat" name="newunit" placeholder="New unit name" autocomplete="off" aria-label="New unit name">`;
   const unitValue = (fd) => (fd.get("unit") === "__new" ? String(fd.get("newunit") || "").trim() || "pc" : fd.get("unit"));
 
-  /** The paper sheet on screen: type IN and OUT, see what is left. */
-  function daily(loc) {
-    if (!loc) {
-      return sheet.open({
-        title: "Which place?",
-        body: LOCS.map((l) => `<button type="button" class="inv-btn" data-sact="${l.id}">${l.name}</button>`).join(""),
-        onAct: (a) => daily(a),
-      });
+  /** Quick entry: one screen, one box per item. Typed amounts stay until saved. */
+  const draft = new Map(); // "loc|mode|item" -> { v, exp }
+  const MODES = [["in", "Delivery"], ["used", "Used"], ["waste", "Spoiled"], ["count", "Count"], ["made", "Made"]];
+  const ORDER = ["in", "made", "used", "waste", "count"];
+  let last = "stock";
+  try { last = localStorage.getItem("inv_last_loc") || last; } catch {}
+
+  function quick(start, mode = "used") {
+    let loc = start || last;
+    if (!LOCS.some((l) => l.id === loc)) loc = LOCS[0].id;
+    const tabs = (name, opts, sel) => `<div class="inv-seg" data-${name}>${opts.map(([v, l]) => `<button type="button" data-sact="${name}" data-v="${v}" aria-pressed="${v === sel}">${esc(l)}</button>`).join("")}</div>`;
+    const key = (id, m = mode) => `${loc}|${m}|${id}`;
+    const here = (it) => it.locs.includes(loc) || inv.qty(it.id, loc) > 0;
+    const adds = () => mode === "in" || mode === "made";
+
+    function paint(f) {
+      let cat = null;
+      f.querySelector("[data-list]").innerHTML = inv.items().map((it) => {
+        const d = draft.get(key(it.id)) || { v: "", exp: it.shelf > 0 ? shiftDay(todayKey(), it.shelf) : "" };
+        const head = here(it) && it.cat !== cat ? `<h3 class="inv-sec__t">${esc((cat = it.cat))}</h3>` : "";
+        return `${head}<div class="inv-q" data-id="${esc(it.id)}" data-name="${esc(it.name.toLowerCase())}" data-here="${here(it) ? 1 : ""}">
+          <span class="inv-day__n">${esc(it.name)}<small class="inv-sub">now ${esc(fmtQty(it, inv.qty(it.id, loc), false))}</small></span>
+          <input class="inv-in" inputmode="decimal" autocomplete="off" value="${esc(d.v)}" aria-label="${esc(it.name)}">
+          ${adds() ? `<label class="inv-day__e" ${d.v ? "" : "hidden"}><span>Expiry (empty if none)</span><input class="inv-input" type="date" value="${d.exp}"></label>` : ""}</div>`;
+      }).join("");
+      filter(f);
     }
-    const its = inv.items().filter((it) => it.locs.includes(loc) || inv.qty(it.id, loc) > 0);
-    const box = (kind, it, label) => `<label><span>${label}</span><input class="inv-in" name="${kind}_${it.id}" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${label}: ${esc(it.name)}"></label>`;
-    const rows = its.map((it) => `<div class="inv-day" data-id="${esc(it.id)}" data-name="${esc(it.name.toLowerCase())}">
-      <span class="inv-day__n">${esc(it.name)}<small class="inv-sub">now ${esc(fmtQty(it, inv.qty(it.id, loc), false))}, left <b data-left>${inv.qty(it.id, loc)}</b></small></span>
-      ${box("i", it, "In")}${box("o", it, "Out")}<label class="inv-day__e" hidden><span>Expiry of this delivery (empty if none)</span><input class="inv-input" type="date" name="e_${it.id}" value="${it.shelf > 0 ? shiftDay(todayKey(), it.shelf) : ""}"></label></div>`).join("");
-    const val = (f, n) => parseQty(f.elements[n].value) ?? (f.elements[n].value.trim() ? NaN : 0);
-    const left = (f, id) => rnd(inv.qty(id, loc) + val(f, "i_" + id) - val(f, "o_" + id));
+    function filter(f) {
+      const q = f.elements.find.value.trim().toLowerCase();
+      f.querySelectorAll(".inv-q").forEach((r) => (r.hidden = q ? !r.dataset.name.includes(q) || (!adds() && !r.dataset.here) : !r.dataset.here));
+      f.querySelectorAll("[data-list] h3").forEach((h) => (h.hidden = !!q));
+      status(f);
+    }
+    function status(f) {
+      f.querySelector("[type=submit]").textContent = draft.size ? `Save ${draft.size} ${draft.size === 1 ? "entry" : "entries"}` : "Save";
+    }
+
     sheet.open({
-      title: `Delivery, in and out: ${locName(loc)}`,
-      body: its.length ? `<input class="inv-input" type="search" name="find" placeholder="Find an item" aria-label="Find an item">${rows}` : `<p class="inv-empty">No items kept here yet. Add them in Setup.</p>`,
-      label: "Save all",
+      title: "Quick entry",
+      body: `${tabs("loc", LOCS.map((l) => [l.id, l.name]), loc)}${tabs("mode", MODES, mode)}
+        <input class="inv-input" type="search" name="find" placeholder="Find an item" aria-label="Find an item">
+        <p class="inv-help">Type amounts, press Enter for the next box. Closing keeps them until you save or reload. <button type="button" class="inv-link" data-sact="clear">Clear all</button></p><div data-list></div>`,
+      label: "Save",
       onInput(el, f) {
-        if (el.name === "find") {
-          f.querySelectorAll(".inv-day").forEach((r) => (r.hidden = !r.dataset.name.includes(el.value.trim().toLowerCase())));
-          return;
-        }
-        const row = el.closest(".inv-day");
+        if (el.name === "find") return filter(f);
+        const row = el.closest(".inv-q");
         if (!row) return;
-        row.querySelector(".inv-day__e").hidden = !(val(f, "i_" + row.dataset.id) > 0);
-        const n = left(f, row.dataset.id);
-        row.querySelector("[data-left]").textContent = Number.isNaN(n) ? "?" : n;
-        row.classList.toggle("is-bad", !(n >= 0));
+        const v = row.querySelector(".inv-in").value;
+        const date = row.querySelector("[type=date]");
+        if (v.trim()) draft.set(key(row.dataset.id), { v, exp: date?.value || "" });
+        else draft.delete(key(row.dataset.id));
+        if (date) row.querySelector(".inv-day__e").hidden = !v.trim();
+        status(f);
       },
-      onSubmit(fd, f) {
-        const todo = its.map((it) => ({ it, i: val(f, "i_" + it.id), o: val(f, "o_" + it.id) })).filter((x) => x.i !== 0 || x.o !== 0);
-        if (!todo.length) return "Type an amount in In or Out.";
-        const bad = todo.find((x) => !(left(f, x.it.id) >= 0));
-        if (bad) return `Check ${bad.it.name}: you can't take out more than there is.`;
-        for (const { it, i, o } of todo) {
-          if (i > 0) inv.receive({ item: it.id, loc, qty: i, exp: f.elements["e_" + it.id].value });
-          if (o > 0) inv.use({ item: it.id, loc, qty: o });
+      onAct(a, el, f) {
+        if (a === "clear") draft.clear();
+        else if (a === "loc") {
+          loc = last = el.dataset.v;
+          try { localStorage.setItem("inv_last_loc", loc); } catch {}
+        } else if (a === "mode") mode = el.dataset.v;
+        else return;
+        el.parentElement.querySelectorAll("[aria-pressed]").forEach((b) => b.setAttribute("aria-pressed", b === el));
+        paint(f);
+      },
+      onSubmit() {
+        const todo = [...draft].map(([k, d]) => {
+          const [l, m, id] = k.split("|");
+          return { l, m, id, exp: d.exp, q: parseQty(d.v), it: inv.item(id) };
+        }).filter((x) => x.it).sort((a, b) => ORDER.indexOf(a.m) - ORDER.indexOf(b.m));
+        if (!todo.length) return "Type at least one amount.";
+        const left = new Map(); // check everything before saving anything
+        for (const x of todo) {
+          const k = x.l + x.id;
+          const cur = left.get(k) ?? inv.qty(x.id, x.l);
+          if (x.q == null || (x.q <= 0 && x.m !== "count")) return `Check ${x.it.name} (${locName(x.l)}): enter an amount above 0.`;
+          const n = x.m === "count" ? x.q : rnd(cur + (x.m === "in" || x.m === "made" ? x.q : -x.q));
+          if (n < 0) return `Check ${x.it.name} (${locName(x.l)}): only ${fmtQty(x.it, cur, false)} left.`;
+          left.set(k, n);
         }
+        for (const { l, m, id, q, exp } of todo) {
+          if (m === "in" || m === "made") inv.receive({ item: id, loc: l, qty: q, exp, note: m === "made" ? "Yield" : undefined });
+          else if (m === "count") inv.count({ item: id, loc: l, qty: q });
+          else inv.use({ item: id, loc: l, qty: q, why: m });
+        }
+        draft.clear();
         ctx.refresh();
-        toast(`Saved ${todo.length} item${todo.length === 1 ? "" : "s"}.`);
+        toast(`Saved ${todo.length} ${todo.length === 1 ? "entry" : "entries"}.`);
       },
     });
+    paint(document.querySelector(".inv-sheet form"));
   }
 
   function pick(cb, title = "Which item?") {
@@ -80,8 +125,7 @@ export function createForms(ctx) {
     });
   }
 
-  /** again = keep going after saving (a delivery with many items). */
-  function receive(id, again = false) {
+  function receive(id) {
     const it = inv.item(id);
     const exp0 = it.shelf > 0 ? shiftDay(todayKey(), it.shelf) : "";
     sheet.open({
@@ -90,18 +134,15 @@ export function createForms(ctx) {
         ${lbl("Goes to", locSelect("loc", orderLocs(it), it.locs[0]))}
         ${lbl("How much", qtyField(it))}
         ${lbl("Expiry date (leave empty if none)", `<input class="inv-input" type="date" name="exp" value="${exp0}">`)}`,
-      label: again ? "Add, next item" : "Add to stock",
+      label: "Add to stock",
       onSubmit(fd) {
         const r = inv.receive({ item: id, loc: fd.get("loc"), qty: readQty(fd), exp: fd.get("exp") || "" });
         if (r.error) return r.error;
         toast(`${it.name} added to ${locName(fd.get("loc"))}.`);
         ctx.refresh();
-        if (again) { delivery(); return KEEP; }
       },
     });
   }
-  const delivery = () => pick((id) => receive(id, true), "Receive delivery: which item?");
-
   function move(id) {
     const it = inv.item(id);
     const st = inv.status(it);
@@ -153,36 +194,6 @@ export function createForms(ctx) {
         if (r.error) return r.error;
         ctx.refresh();
         toast(r.diff ? `Corrected by ${r.diff > 0 ? "+" : ""}${r.diff}.` : "Already matched.");
-      },
-    });
-  }
-
-  /** Count a whole place. Blank = unchanged. */
-  function take(loc) {
-    const its = inv.items().filter((it) => it.locs.includes(loc) || inv.qty(it.id, loc) > 0);
-    let cat = null;
-    const rows = its.map((it) => {
-      const head = it.cat !== cat ? `<h3 class="inv-sec__t">${esc((cat = it.cat))}</h3>` : "";
-      const cur = inv.qty(it.id, loc);
-      return `${head}<label class="inv-open"><span class="inv-open__n">${esc(it.name)}<small class="inv-sub">now ${esc(fmtQty(it, cur, false))}</small></span>
-        <input class="inv-in" name="c_${it.id}" inputmode="decimal" autocomplete="off" placeholder="${cur}"><em class="inv-unit">${esc(it.unit)}</em></label>`;
-    });
-    sheet.open({
-      title: `Count ${locName(loc)}`,
-      body: `<p class="inv-help">Fill in only what you counted. Blank rows stay as they are.</p>${rows.join("") || `<p class="inv-empty">No items kept here yet.</p>`}`,
-      label: "Save counts",
-      onSubmit(fd) {
-        const todo = [];
-        for (const [k, v] of fd.entries()) {
-          if (!k.startsWith("c_") || String(v).trim() === "") continue;
-          const n = parseQty(v);
-          if (n == null) return `"${v}" is not a number.`;
-          todo.push([k.slice(2), n]);
-        }
-        let changed = 0;
-        for (const [id, n] of todo) if (inv.count({ item: id, loc, qty: n }).diff) changed++;
-        ctx.refresh();
-        toast(`${todo.length} counted, ${changed} corrected.`);
       },
     });
   }
@@ -258,24 +269,5 @@ export function createForms(ctx) {
     });
   }
 
-  /** Production: just record what was actually made and counted. */
-  function made() {
-    pick((id) => {
-      const it = inv.item(id);
-      sheet.open({
-        title: `Yield: ${it.name}`,
-        body: `${lbl("Kept at", locSelect("loc", orderLocs(it), it.locs[0]))}${lbl("Actual count made", qtyField(it))}
-          ${lbl("Expiry date", `<input class="inv-input" type="date" name="exp" value="${it.shelf > 0 ? shiftDay(todayKey(), it.shelf) : ""}">`)}`,
-        label: "Save yield",
-        onSubmit(fd) {
-          const r = inv.receive({ item: id, loc: fd.get("loc"), qty: readQty(fd), exp: fd.get("exp") || "", note: "Yield" });
-          if (r.error) return r.error;
-          ctx.refresh();
-          toast("Yield saved.");
-        },
-      });
-    }, "What did you make?");
-  }
-
-  return { daily, made, pick, delivery, receive, move, use, count, take, itemForm, bulk };
+  return { quick, pick, receive, move, use, count, itemForm, bulk };
 }
